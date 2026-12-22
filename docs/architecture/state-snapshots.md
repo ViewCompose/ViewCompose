@@ -26,6 +26,7 @@ evidence:
   - viewcompose-runtime/src/test/java/com/viewcompose/runtime/SnapshotApiTest.kt
   - viewcompose-runtime/src/test/java/com/viewcompose/runtime/SnapshotMutationPolicyTest.kt
   - viewcompose-runtime/src/test/java/com/viewcompose/runtime/SnapshotStateTest.kt
+  - viewcompose-runtime/src/test/java/com/viewcompose/runtime/SnapshotPublicationTest.kt
   - viewcompose-runtime/src/test/java/com/viewcompose/runtime/RuntimeContractHardeningTest.kt
   - viewcompose-runtime/src/test/java/com/viewcompose/runtime/observation/RuntimeObservationTest.kt
   - viewcompose-ui-contract/src/test/kotlin/com/viewcompose/ui/state/StateConnectorContractTest.kt
@@ -123,6 +124,11 @@ Goals:
     their own notification batch.
 17. A failed derived calculation preserves its previous dependency subscriptions. Later applies
     remain invalidation opportunities even while the cached result is dirty.
+
+18. In the unreleased checkout, resolve conflicts and finish all final policy comparisons
+    before installing the first global record or changing a parent write identity. A thrown
+    comparison leaves both destinations untouched. If every resolved value is equivalent,
+    apply succeeds without advancing the global version.
 
 ## 4. Concurrency and conflict constraints
 

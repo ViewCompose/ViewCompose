@@ -1,6 +1,6 @@
 ---
 translation_source: architecture/state-snapshots.md
-translation_source_hash: 1a27775730dd753bf06b5529743e56191b54a0b15dd1d41b24d66604120311cc
+translation_source_hash: b7b9cfc47bedbad827521d4748d6daacc019a0d2e2d2cd51d2fad8bcf6a31840
 translation_status: current
 ---
 
@@ -81,6 +81,9 @@ translation_status: current
     路径，且每个观察者最多通知一次。回调失败时重新抛出首个异常，并将后续异常加入 suppressed；
     写入已经提交，不能按未提交事务重试。重入提交使用独立通知批次。
 17. 派生计算失败会保留之前的依赖订阅。即使缓存已失效，之后的提交仍会产生失效通知机会。
+
+18. 未发布的当前代码在写入首条全局记录或更改父级写入标识前，先解决冲突并完成所有最终策略比较。
+    比较抛错时，两个目标都保持原状。若所有结果均与目标值等价，提交成功且全局版本不变。
 
 ## 4. 并发与冲突约束
 

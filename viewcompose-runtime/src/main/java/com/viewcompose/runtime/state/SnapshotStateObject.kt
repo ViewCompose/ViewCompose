@@ -28,11 +28,11 @@ internal interface SnapshotStateObject {
         applied: Any?,
     ): Any?
 
-    /** Commits a history record, returning `false` when [value] is equivalent to the current value. */
-    fun commitAny(
+    /** Installs an already compared change under the global commit lock without invoking policy code. */
+    fun installRecord(
         snapshotId: Int,
         value: Any?,
-    ): Boolean
+    )
 
     /** Prunes records no longer required by a snapshot at or after [minActiveReadId]. */
     fun pruneRecords(minActiveReadId: Int?): Boolean

@@ -228,6 +228,15 @@ it does not establish a latency improvement, Android behavior, or Gradle depende
 Next action: run the final module suite and compiled samples through Gradle, then verify TextField,
 animation, and gesture integrations before closing the execution plan.
 
+### Snapshot publication regression
+
+On December 22, 2026, the four `SnapshotPublicationTest` cases passed 0/4 at `6f31f806`
+and 4/4 with this checkout (+100 percentage points, `improved`). A final policy error now
+leaves global history and the parent buffer intact in either write order. An adjusted
+candidate can retry, and a net-zero apply leaves the version unchanged. Notification
+failures still occur after commit. These are deterministic JVM checks on JDK 21 and Kotlin
+2.2.10. Verify the next published artifact separately.
+
 ## Related documentation
 
 - [State and snapshot architecture](../../architecture/state-snapshots.md)

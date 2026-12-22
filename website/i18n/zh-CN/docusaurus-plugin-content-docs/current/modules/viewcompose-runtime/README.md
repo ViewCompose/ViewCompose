@@ -1,6 +1,6 @@
 ---
 translation_source: modules/viewcompose-runtime/README.md
-translation_source_hash: ae372895249f07143783d85a42dff13bb374e52105a3794012ebee84a37d1972
+translation_source_hash: 73fb587a97c8e89453e21f61f2cad176b8ee02037d5366560a5b637c2d904d70
 translation_status: current
 schema_version: 2
 document_id: module.viewcompose-runtime
@@ -208,6 +208,14 @@ composer.dispose()
 17 项覆盖隔离、空值、嵌套合并、生命周期、回调失败和重入。比较使用 Kotlin 2.2.10、JDK 21、
 JVM target 11 和相同源码聚合测试工具，不证明延迟改善、Android 行为或 Gradle 依赖隔离。
 下一步通过 Gradle 执行最终模块测试与编译示例，再验证文本、动画和手势集成后关闭执行计划。
+
+### 快照发布回归验证
+
+2026 年 12 月 22 日，在 JDK 21 和 Kotlin 2.2.10 上，`SnapshotPublicationTest` 的四个用例从
+`6f31f806` 的 0/4 提升至当前代码的 4/4（增加 100 个百分点，结论为 `improved`）。
+两种写入顺序下，最终策略比较抛错都不会改变全局历史或父级缓冲区。调整候选值后可重试，
+净变化为零的提交不推进版本。通知失败仍发生在提交之后。这些是确定性的 JVM 检查，
+下一次发布的制品仍需单独验证。
 
 ## 相关文档
 
