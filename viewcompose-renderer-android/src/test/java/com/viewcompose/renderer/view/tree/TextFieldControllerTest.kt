@@ -394,6 +394,82 @@ class TextFieldControllerTest {
         assertEquals(TextFieldValue("字"), state.value)
     }
 
+    @Test
+    @Config(sdk = [28, 35])
+    fun `rejected and restricted content cannot fall through to platform insertion`() {
+        for (source in listOf(
+            ContentInfoCompat.SOURCE_CLIPBOARD,
+            ContentInfoCompat.SOURCE_DRAG_AND_DROP,
+            ContentInfoCompat.SOURCE_INPUT_METHOD,
+        )) {
+            for ((enabled, readOnly) in listOf(true to false, true to true, false to false)) {
+                var calls = 0
+                val initial = TextFieldValue("original", TextRange(6, 2))
+                val state = TextFieldState(initial)
+                val view = ViewComposeEditText(context)
+                val policy = ReceiveContentConfiguration(transformation = { calls++; null })
+                InputViewBinder.bindTextField(
+                    view, spec(state, receiveContent = policy).copy(enabled = enabled, readOnly = readOnly),
+                )
+                val styled = android.text.SpannableString("append").apply {
+                    setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, length, 0)
+                }
+                val clip = ClipData.newPlainText("text", styled)
+                val result = ViewCompat.performReceiveContent(view, ContentInfoCompat.Builder(clip, source).build())
+                assertEquals(null, result)
+                assertEquals(if (enabled && !readOnly) 1 else 0, calls)
+                assertEquals(initial, state.value)
+                assertEquals(initial, InputViewBinder.readTextFieldValue(view))
+                assertFalse(state.canUndo)
+                assertFalse(state.canRedo)
+            }
+        }
+    }
+
+    @Test
+    @Config(sdk = [28, 35])
+    fun `mixed input returns unsupported items intact without coercing them to text`() {
+        for (source in listOf(
+            ContentInfoCompat.SOURCE_CLIPBOARD,
+            ContentInfoCompat.SOURCE_DRAG_AND_DROP,
+            ContentInfoCompat.SOURCE_INPUT_METHOD,
+        )) {
+            for (mode in listOf("accept", "reject", "readOnly", "disabled")) {
+                val state = TextFieldState(TextFieldValue("old"))
+                val view = ViewComposeEditText(context)
+                var calls = 0
+                val policy = ReceiveContentConfiguration(transformation = {
+                    calls++
+                    it.document.takeIf { mode == "accept" }
+                })
+                InputViewBinder.bindTextField(
+                    view, spec(state, receiveContent = policy).copy(
+                        enabled = mode != "disabled", readOnly = mode == "readOnly",
+                    ),
+                )
+                val clip = ClipData.newPlainText("mixed", "text")
+                val other = ClipData.Item(android.content.Intent("example.leftover"))
+                clip.addItem(other)
+                val payload = ContentInfoCompat.Builder(clip, source)
+                    .setLinkUri(Uri.parse("https://example.org/item"))
+                    .setExtras(android.os.Bundle().apply { putInt("id", 7) })
+                    .build()
+                val remaining = requireNotNull(ViewCompat.performReceiveContent(view, payload))
+                assertEquals(1, remaining.clip.itemCount)
+                assertSame(other, remaining.clip.getItemAt(0))
+                assertEquals(source, remaining.source)
+                assertEquals(payload.linkUri, remaining.linkUri)
+                assertEquals(7, remaining.extras?.getInt("id"))
+                assertEquals(if (mode == "accept" || mode == "reject") 1 else 0, calls)
+                assertEquals(if (mode == "accept") "oldtext" else "old", state.text)
+                assertEquals(state.value, InputViewBinder.readTextFieldValue(view))
+                assertEquals(mode == "accept", state.undo())
+                assertEquals("old", state.text)
+                assertFalse(state.canUndo)
+            }
+        }
+    }
+
     private fun boundView(
         state: TextFieldState,
         inputTransformation: InputTransformation? = null,

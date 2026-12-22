@@ -203,6 +203,9 @@ internal object AndroidTextDocumentAdapter {
         )
     }
 
+    fun isInsertable(item: ClipData.Item): Boolean =
+        item.uri != null || item.text != null || item.htmlText != null
+
     fun convertContent(
         context: Context,
         payload: ContentInfoCompat,
@@ -212,6 +215,7 @@ internal object AndroidTextDocumentAdapter {
         val consumedIndices = mutableSetOf<Int>()
         for (index in 0 until clip.itemCount) {
             val item = clip.getItemAt(index)
+            if (!isInsertable(item)) continue
             val itemDocument = when {
                 item.uri != null -> attachmentDocument(
                     context = context,
@@ -219,15 +223,10 @@ internal object AndroidTextDocumentAdapter {
                     uri = item.uri,
                     index = index,
                 )
-                item.text != null || item.htmlText != null -> {
-                    fromCharSequence(item.coerceToStyledText(context))
-                }
-                else -> null
+                else -> fromCharSequence(item.coerceToStyledText(context))
             }
-            if (itemDocument != null) {
-                accepted += itemDocument
-                consumedIndices += index
-            }
+            accepted += itemDocument
+            consumedIndices += index
         }
         val document = accepted.reduceOrNull { result, item ->
             result

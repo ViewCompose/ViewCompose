@@ -73,6 +73,13 @@ internal class ViewComposeEditText @JvmOverloads constructor(
             ?: receiveContentConnection
     }
 
+    // The listener has already made the insertion decision. Neither AppCompat (through API
+    // 30) nor TextView (API 31+) may coerce the remaining unsupported items into editor text.
+    override fun onReceiveContent(payload: ContentInfoCompat): ContentInfoCompat = payload
+
+    @RequiresApi(31)
+    override fun onReceiveContent(payload: android.view.ContentInfo): android.view.ContentInfo = payload
+
     override fun onCheckIsTextEditor(): Boolean {
         return !readOnlyMode && super.onCheckIsTextEditor()
     }
@@ -333,24 +340,27 @@ internal class AndroidTextFieldController(
 
     private fun handleReceiveContent(payload: ContentInfoCompat): ContentInfoCompat? {
         val currentState = state ?: return payload
-        if (readOnly || !view.isEnabled) return payload
+        if (readOnly || !view.isEnabled) {
+            // Reject insertable items without resolving URIs or invoking application callbacks.
+            val handled = (0 until payload.clip.itemCount).filterTo(mutableSetOf()) { index ->
+                AndroidTextDocumentAdapter.isInsertable(payload.clip.getItemAt(index))
+            }
+            return AndroidTextDocumentAdapter.remainingContent(payload, handled)
+        }
         val converted = AndroidTextDocumentAdapter.convertContent(
             context = view.context,
             payload = payload,
         )
         val receivedDocument = converted.document ?: return payload
-        val transformed = receiveContent.transformation?.transform(
+        val transformation = receiveContent.transformation
+        val transformed = if (transformation == null) receivedDocument else transformation.transform(
             ReceivedContent(
                 document = receivedDocument,
                 source = converted.source,
                 mimeTypes = converted.mimeTypes,
                 platformItemCount = converted.platformItemCount,
             ),
-        ) ?: if (receiveContent.transformation == null) {
-            receivedDocument
-        } else {
-            return payload
-        }
+        ) ?: return AndroidTextDocumentAdapter.remainingContent(payload, converted.consumedIndices)
         val current = currentState.value
         val insertionStart = current.selection.min
         val nextDocument = current.document.replace(
