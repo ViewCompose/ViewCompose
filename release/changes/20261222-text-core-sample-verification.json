@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "summary": "Compile and execute the four documented Text Core examples during JVM verification.",
+  "ignored": [
+    {
+      "artifact": "viewcompose-text-core",
+      "reason": "Only the test source set and its regression test changed. The examples are excluded from the runtime JAR and the public API, production dependencies and publication metadata are unchanged."
+    }
+  ]
+}

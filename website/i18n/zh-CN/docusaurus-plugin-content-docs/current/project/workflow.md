@@ -1,6 +1,6 @@
 ---
 translation_source: project/workflow.md
-translation_source_hash: 98abf1e0d6bd561c7a310b70d595726a71e38c3adf4623aac227104e1165b9b9
+translation_source_hash: a8668ebd71d7670fcbd47cec4769f15b1872ed448a3a3f599a33225182f81957
 translation_status: current
 ---
 
@@ -129,6 +129,21 @@ Architecture、Migration 与 redirect。每个检测到的结构化 capability �
 门禁。`qaPreview` 运行 `:viewcompose-preview:verifyPaparazziDebug`，作为独立可见的视觉 CI 检查。
 只有审阅生成图片与差异后，视觉变更才能更新已提交基准；禁止仅为通过门禁而录制原因不明的差异。
 
+完整的 `qaQuick` 读取发布清单，与 `qaAffected` 共用任务选择规则，为每个注册项目选择
+编译和单元测试任务，优先选择 Android 调试任务。缺少项目或任务会使规划失败。2026-12-22
+将配置后的任务图与模块手册及平台清单逐项对照，选中测试的模块从 37/39 增至 39/39
+（提高 5.13 个百分点，**改善**）。单独重跑补回的两个 JVM 测试套件，文本核心通过 23/23，
+序列化通过 10/10。预演仅验证选择范围，注册新模块后应再次逐项对照。
+
+完整的 `qaQuick` 还会运行 `:viewcompose-quality-build:test` 和 `testBenchmarkComparisonTool`。
+选中的任务从 0/2 增至 2/2（提高 100 个百分点，**改善**）。单独运行时，包括清单回归用例在内
+的质量测试通过 70/70，比较工具测试通过 25/25。这些本地测试使用合成输入，设备基准须另行测量。
+
+2026-12-22 将
+`verifyAiProjectAnalysis` 补入预期依赖后，已有本地测试从 68/69 提高到 69/69
+（提高 1.45 个百分点，**改善**）。项目分析检查始终启用。这组测试验证任务注册，
+修改模块选择逻辑时还需核对实际配置生成的任务图。
+
 仓库 Gradle 门禁统一使用 JDK 21。当前构建基线为 Gradle 9.3.1、Android Gradle Plugin 9.1.1 与
 Kotlin 2.2.10；发布的 Runtime Library 仍使用 Java 11 字节码。仓库暂时通过
 `android.builtInKotlin=false` 与 `android.newDsl=false` 保留显式 Kotlin Android Plugin 和旧版
@@ -155,6 +170,11 @@ Context。每个可见 Context 都由 `always()` 结果门面报告：只有分�
 才算成功；规划失败或已选子任务未成功都会失败。必需工作流仍对每个 PR 触发，因此路径过滤不会让
 必需 Context 永久 pending。所有 `main` 与手工运行都会选择完整验证；只有完整文档子任务及其门面
 都成功后才允许部署。
+
+即使子任务跳过，选择值为空或格式错误也会导致检查失败。工作流测试直接执行三个报告脚本，
+分别组合三种规划结果、四种选择值和四种子任务结果。2026-12-22 的本地复测中，符合预期的结果从
+138/144 增至 144/144（提高 4.17 个百分点，**改善**），72 个显式布尔值用例始终正确。
+本地复测仅验证脚本行为，仍需在拉取请求中核对必需检查及其子任务。
 
 已选文档子任务会在恢复生成 API 候选前规划生成器指纹和完整不可变历史指纹。PR 永不保存该缓存，
 成功的 `main` 子任务是唯一写入方。恢复键只是一条提示：每个 source revision 的条目集合和全部

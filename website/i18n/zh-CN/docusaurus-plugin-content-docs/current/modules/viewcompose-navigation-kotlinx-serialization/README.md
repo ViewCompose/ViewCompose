@@ -1,6 +1,6 @@
 ---
 translation_source: modules/viewcompose-navigation-kotlinx-serialization/README.md
-translation_source_hash: c95e19966d9f418fcc8d496ee734ab2d7075f7b182b0ffec06848237edb709f5
+translation_source_hash: 6f8f212c22ac098d25bf2caf207b98e3e14c123a8c6c846f3e4dd5d8f02de1c5
 translation_status: current
 ---
 
@@ -37,6 +37,10 @@ Scalar。创建阶段会拒绝 Nested Object、Collection、Map、Polymorphic/Co
 字段、非 Object Root 与非有限浮点值。单次调用内的 JSON 桥接 Serializer；系统只保留不可变
 `NavRoute`/`NavValue`。Decode 拒绝未知 Name、非法 Null 和错误 Variant，省略的 Default 会被重建。
 Schema 必须保持可恢复；Alternative JSON Name 已禁用。
+
+完整的 `qaQuick` 现已纳入 `:viewcompose-navigation-kotlinx-serialization:test`。
+2026-12-22 的 JVM 复测仍通过 10/10 项（变化为零，**无实质变化**）。
+这些用例仅覆盖已有结构，扩展编解码器时应为新增结构补充用例并直接运行该任务。
 
 另见 [Navigation Core](../viewcompose-navigation-core/README.md)、[架构](../../architecture/navigation.md)、
 [Compose 迁移](../../migration/compose-navigation.md)与[生成 API](https://docs.viewcompose.com/api/viewcompose-navigation-kotlinx-serialization/current/)。

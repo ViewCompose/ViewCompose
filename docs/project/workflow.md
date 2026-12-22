@@ -118,6 +118,23 @@ including language placement and reviewed translation fingerprints. `qaPreview` 
 update committed baselines only after the generated images and differences have been reviewed;
 never record an unexplained mismatch merely to make the gate pass.
 
+Complete `qaQuick` reads the publication catalog and selects a compile and unit-test task
+for every registered project, using the same task selection as `qaAffected`. Android debug
+tasks take precedence. A missing project or task stops planning. On 2026-12-22, checking
+the configured graph against the module manuals and platform list increased test selection
+from 37/39 to 39/39 (+5.13 percentage points, **improved**). The two recovered JVM suites
+passed 23/23 Text Core and 10/10 Serialization cases in a separate rerun. A dry run checks
+selection only. Repeat the inventory comparison after registering a module.
+
+Complete `qaQuick` also runs `:viewcompose-quality-build:test` and `testBenchmarkComparisonTool`.
+Both are now selected (0/2 to 2/2, +100 percentage points, **improved**). Direct runs passed
+70/70 quality tests including the catalog regression and 25/25 comparison tests. These
+host checks use synthetic inputs. Keep device benchmarking separate.
+On 2026-12-22, restoring `verifyAiProjectAnalysis` to the expected dependencies raised
+the existing local suite from 68/69 to 69/69 passing (+1.45 percentage points, **improved**).
+The analysis gate remained active. This checks registration, so also verify the configured
+task graph when changing module selection.
+
 Run repository Gradle gates on JDK 21. The current build baseline is Gradle 9.3.1, Android Gradle
 Plugin 9.1.1, and Kotlin 2.2.10. Published runtime libraries still target Java 11 bytecode. The
 repository temporarily retains the explicit Kotlin Android plugin and legacy Android DSL through
@@ -153,6 +170,13 @@ false, and it fails when planning fails or selected work does not succeed. Requi
 trigger for every pull request, so path filtering cannot leave a required context pending. Every
 `main` or manual run selects complete verification; documentation deployment remains possible only
 after the complete documentation child and its facade both succeed.
+
+An empty or malformed selection fails even if the child was skipped. The workflow wiring test
+runs each of the three report scripts with three planning outcomes, four selection values and
+four child outcomes. On 2026-12-22, matching outcomes increased from 138/144 to 144/144
+(+4.17 percentage points, **improved**). All 72 explicit boolean cases stayed correct. The
+local replay checks script behavior only. Confirm the required contexts and their child jobs
+on the pull request.
 
 The selected documentation child plans a generator fingerprint and a complete immutable-history
 fingerprint before restoring generated API candidates. Pull requests never save this cache; a

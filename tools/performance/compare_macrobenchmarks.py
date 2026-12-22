@@ -363,7 +363,10 @@ def benchmark_entries(result: dict[str, Any]) -> dict[str, dict[str, Any]]:
     indexed: dict[str, dict[str, Any]] = {}
     for entry in entries:
         if isinstance(entry, dict) and isinstance(entry.get("name"), str):
-            indexed[entry["name"]] = entry
+            name = entry["name"]
+            if name in indexed:
+                raise ValueError(f"Duplicate benchmark name {name!r} in benchmark result.")
+            indexed[name] = entry
     incomplete: list[str] = []
     complete_scenarios = 0
     for contract in SCENARIOS:
@@ -773,6 +776,7 @@ def build_regressions(
     policy: dict[str, Any],
     current_stability: Iterable[Stability] = (),
     baseline_stability: Iterable[Stability] = (),
+    current_scenarios: Iterable[str] | None = None,
 ) -> list[Regression]:
     """Build regression-gate results from the policy.
 
@@ -791,11 +795,21 @@ def build_regressions(
         (item.scenario, item.engine, item.metric): item
         for item in baseline_stability
     }
+    # A complete method set can yield no comparison rows when measurements are absent.
+    # Keep that scenario in scope, while allowing a focused run against a larger baseline.
+    scenarios = (
+        set(current_scenarios) if current_scenarios is not None
+        else {item.scenario for item in current}
+    )
+    shared = scenarios.intersection(item.scenario for item in baseline)
+    contracts = [contract for contract in SCENARIOS if contract.name in shared]
+    if not contracts:
+        raise ValueError("Current and baseline reports have no shared scenarios.")
     thresholds = policy.get("regressionThresholds", {})
     regressions: list[Regression] = []
     for key, threshold in thresholds.items():
         metric, statistic = key.rsplit(".", 1)
-        for contract in SCENARIOS:
+        for contract in contracts:
             current_value = None
             baseline_value = None
             control_engine = None
@@ -815,7 +829,9 @@ def build_regressions(
                     control_engine = candidate_control
                     break
             if current_value is None or baseline_value is None:
-                continue
+                raise ValueError(
+                    f"{contract.name} has no matching subject/control pair for {key}.",
+                )
             if (
                 current_value.scenario_id != baseline_value.scenario_id
                 or current_value.workload_revision
@@ -889,6 +905,8 @@ def build_regressions(
                     failed=failed,
                 ),
             )
+    if not regressions:
+        raise ValueError("The policy produced no regression checks.")
     return regressions
 
 
@@ -1066,6 +1084,7 @@ def main(argv: list[str] | None = None) -> int:
             policy=policy,
             current_stability=stability,
             baseline_stability=baseline_stability,
+            current_scenarios=[item.name for item in available_scenarios(current_entries)],
         )
     context = context_identity(current_result)
     markdown = render_markdown(

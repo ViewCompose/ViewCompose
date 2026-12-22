@@ -215,15 +215,13 @@ jobs:
             echo "Impact planning failed with result: $PLAN_RESULT" >&2
             exit 1
           fi
-          if [[ "$SELECTED" == "true" && "$WORK_RESULT" != "success" ]]; then
-            echo "Selected documentation work ended with result: $WORK_RESULT" >&2
+          if [[ "$SELECTED" == "true" && "$WORK_RESULT" == "success" ]] ||
+             [[ "$SELECTED" == "false" && "$WORK_RESULT" == "skipped" ]]; then
+            echo "documentation selection=$SELECTED result=$WORK_RESULT"
+          else
+            echo "Unexpected documentation selection='$SELECTED' result='$WORK_RESULT'" >&2
             exit 1
           fi
-          if [[ "$SELECTED" != "true" && "$WORK_RESULT" != "skipped" ]]; then
-            echo "Unselected documentation work unexpectedly ended with result: $WORK_RESULT" >&2
-            exit 1
-          fi
-          echo "documentation selection=$SELECTED result=$WORK_RESULT"
 
   deploy:
     name: Deploy documentation

@@ -1,6 +1,6 @@
 ---
 translation_source: modules/viewcompose-text-core/README.md
-translation_source_hash: a9c76cc0cdfd7caa00d225ca58f672abf092bd3083a0992aac69b243914e3360
+translation_source_hash: b68443b9eb0cd79bb7063100d1c6b641547825eddff6eca88a2fa3a6b904414a
 translation_status: current
 schema_version: 2
 document_id: module.viewcompose-text-core
@@ -206,3 +206,9 @@ adapter；只持久化兼容 codec 明确编码的值。
 两个文本探针均达到预期，失败从 2 降至 0（这些探针减少 100%），结论为改进。
 这证明事务和组合输入语义，不代表真机 IME 或编辑延迟验收。Renderer 的 `TextFieldControllerTest`
 负责原生 `finishComposingText` 桥接验证；后续需要真机验证该桥接，并在性能结论前测量大历史记录负载。
+
+完整的 `qaQuick` 现已选择 `:viewcompose-text-core:test`，覆盖上面的四个示例。
+2026-12-22 核对 `compileTestKotlin` 的输入和测试字节码后，确认编译覆盖从 0/4 提高到
+4/4（提高 100 个百分点，**改善**）。在隔离副本中加入无效调用会使编译失败。原有 23 项测试
+和新增的示例测试全部通过（24/24）。运行时 JAR 不含示例类。修改示例后应重跑 JVM 测试，
+输入法行为仍需在 Android 上单独验证。
