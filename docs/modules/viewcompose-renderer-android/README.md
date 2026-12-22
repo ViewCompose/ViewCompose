@@ -592,6 +592,27 @@ new snapshot; it never renders one frame with the prior side selected.
   sampled pixel-per-second velocity, while a duration-spec retarget resets it. Parent measurement
   constraints remain authoritative on every frame.
 
+## Recovery and result delivery in the current checkout
+
+Rollback attempts each layout write, binding replay, hierarchy repair and release independently.
+The original failure retains secondary errors as suppressed exceptions. Check the native state
+when a custom setter repeatedly refuses restoration. Another logical owner's tree is released
+without replaying that owner's bindings.
+
+For a direct `renderInto` or `renderIntoWithTiming` caller, `onReconcile` observes the committed
+result. If it throws, the returned object is the same one, with the observer error after any
+cleanup failures and with no operation or node key. Inspect `commitFailures` after return.
+Retain `mountedNodes` and invoke the returned work once after composition commit. Observed
+callbacks are consumed before invocation, including when they throw. The standard Android host
+does not install this observer. The compiled `reconcileObserverSample` illustrates the handoff.
+
+On Robolectric API 28, relative to `4e6a565c`, the rejected-layout case at `e5eaf099` restored
+the original tag and raised inserted-node releases from 0/1 to 1/1. At `9d1c513a`, a throwing
+observer returned usable roots and raised dispatched commits from 0/1 to 1/1. Both gained
+100 percentage points (**improved**). Normal controls stayed green. Keep the multiple-failure,
+duplicate-dispatch and next-render tests. These checks cover replayable bindings and direct
+delivery, without guaranteeing recovery of arbitrary private state inside a View.
+
 ## Related documentation
 
 - [Current architecture and module boundaries](../../architecture/overview.md)

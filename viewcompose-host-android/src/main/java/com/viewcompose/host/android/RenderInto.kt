@@ -51,10 +51,10 @@ class RenderSession internal constructor(
         delegate.setRenderingActive(active)
     }
 
-    /** Permanently disposes the session and releases its mounted Android View tree. */
-    fun dispose() {
-        delegate.dispose()
-    }
+    /** Ends the session now and releases the tree when any active frame unwinds.
+     * @sample com.viewcompose.host.android.samples.terminalHostSample
+     */
+    fun dispose() = delegate.dispose()
 }
 
 /**

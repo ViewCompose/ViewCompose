@@ -72,6 +72,8 @@ class RenderSession(
     private val focusManager = platform.focusManagerFactory.create(container)
     private var mountedNodes: List<Any> = emptyList()
     private var disposalRequested: Boolean = false
+    private var frameDepth = 0
+    private var teardownPending = false
     private var disposed: Boolean = false
     private var inspectionRegistration: RenderSessionInspectionRegistration? = null
     private var inspectionRegistrationAttempted: Boolean = false
@@ -227,7 +229,7 @@ class RenderSession(
     }
 
     /** Builds an initial native tree while retaining the composition commit boundary. */
-    internal fun prepareForActivation() {
+    internal fun prepareForActivation() = withinFrame {
         checkNotDeliveringDiagnostics()
         if (disposalRequested || disposed || committedFrameId != null || preparedFrame != null) return
         awaitingActivation = true
@@ -242,7 +244,7 @@ class RenderSession(
     }
 
     /** Commits a valid prepared tree, or rebuilds when observed state changed before attachment. */
-    internal fun activatePrepared() {
+    internal fun activatePrepared() = withinFrame {
         checkNotDeliveringDiagnostics()
         if (disposalRequested || disposed) return
         val pending = preparedFrame
@@ -299,8 +301,12 @@ class RenderSession(
     /**
      * Disposes the mounted tree, overlays, composition, coroutine effects, and scheduling runtime.
      *
-     * Cleanup is idempotent. Failures are reported individually and do not prevent later cleanup
-     * steps from running.
+     * The request is terminal and idempotent on the session thread. If made inside a frame,
+     * it prevents subsequent activation and defers physical release until the frame unwinds.
+     * The current callback can finish. Failures do not prevent independent cleanup.
+     *
+     * @sample com.viewcompose.ui.foundation.samples.terminalSessionSample
+     * @throws IllegalStateException during delivery to the diagnostics sink
      */
     fun dispose() {
         checkNotDeliveringDiagnostics()
@@ -329,7 +335,8 @@ class RenderSession(
             return null
         }
         disposalRequested = true
-        disposalMode = DisposalMode.DetachForReuse
+        // A synchronous caller cannot receive a presentation that is still being mutated.
+        if (frameDepth == 0) disposalMode = DisposalMode.DetachForReuse
         logicalOwnerRelease = releaseOwner
         runtime.dispose()
         return detachedPresentation
@@ -371,7 +378,7 @@ class RenderSession(
     /**
      * Renders one synchronous frame; failures attempt to roll back the composition attempt and record recovery state.
      */
-    private fun renderNow() {
+    private fun renderNow() = withinFrame {
         if (disposalRequested || disposed) return
         preparedFrame?.let { pending ->
             preparedFrame = null
@@ -486,6 +493,11 @@ class RenderSession(
                         }
                     }
                 }
+            }
+            if (disposalRequested) {
+                observedPropertyAttempt.abort()
+                preparedComposition?.abort()
+                return null
             }
             failurePhase = RenderFailurePhase.ViewTreeRender
             platform.diagnostics.trace("VC.RenderTree") {
@@ -745,7 +757,25 @@ class RenderSession(
                 frameFailures = frameFailures,
             )
         }
-        frame.commitEffects.forEach { effect ->
+        dispatchNativeEffects(frame.commitEffects, frameId, frameFailures)
+        completeFrame(
+            report = RenderFrameReport(
+                frameId = frameId,
+                status = RenderFrameStatus.Committed,
+                failures = frameFailures.toList(),
+            ),
+            stats = frame.renderStats,
+            tree = frame.renderResult,
+        )
+    }
+
+    private fun dispatchNativeEffects(
+        effects: List<CoreRenderCommitEffect>,
+        frameId: Long,
+        frameFailures: MutableList<RenderFailure>,
+    ) {
+        for (effect in effects) {
+            if (disposalRequested) break
             try {
                 effect.commit()
             } catch (error: Exception) {
@@ -760,15 +790,6 @@ class RenderSession(
                 )
             }
         }
-        completeFrame(
-            report = RenderFrameReport(
-                frameId = frameId,
-                status = RenderFrameStatus.Committed,
-                failures = frameFailures.toList(),
-            ),
-            stats = frame.renderStats,
-            tree = frame.renderResult,
-        )
     }
 
     /** Crosses the single composition/native/effect commit boundary for a prepared frame. */
@@ -791,6 +812,10 @@ class RenderSession(
                 nodeKey = failure.nodeKey,
                 frameFailures = frameFailures,
             )
+        }
+        if (disposalRequested) {
+            abortPreparedFrame(prepared)
+            return
         }
         committedFrameId = frameId
         try {
@@ -830,6 +855,7 @@ class RenderSession(
                 frameFailures = frameFailures,
             )
         }
+        if (disposalRequested) return
         try {
             composer.commitSideEffects()
         } catch (error: Exception) {
@@ -841,21 +867,8 @@ class RenderSession(
                 frameFailures = frameFailures,
             )
         }
-        frame.commitEffects.forEach { effect ->
-            try {
-                effect.commit()
-            } catch (error: Exception) {
-                reportFailure(
-                    frameId = frameId,
-                    phase = RenderFailurePhase.NativeViewCommit,
-                    recovery = RenderFailureRecovery.FrameCommitted,
-                    error = error,
-                    operation = effect.operation,
-                    nodeKey = effect.nodeKey,
-                    frameFailures = frameFailures,
-                )
-            }
-        }
+        dispatchNativeEffects(frame.commitEffects, frameId, frameFailures)
+        if (disposalRequested) return
         try {
             overlayHost.commit(
                 sessionId = overlaySessionId,
@@ -901,11 +914,26 @@ class RenderSession(
         }
     }
 
-    /**
-     * Disposes the session synchronously, attempting every cleanup step and reporting failures independently.
-     */
+    // Disposal can re-enter from binding, lifecycle dispatch or native commit. Until the
+    // outer frame returns, the renderer may still publish replacement roots for us to release.
+    private inline fun withinFrame(block: () -> Unit) {
+        frameDepth++
+        try {
+            block()
+        } finally {
+            frameDepth--
+            if (frameDepth == 0 && teardownPending) disposeNow()
+        }
+    }
+
     private fun disposeNow() {
         if (disposed) return
+        if (frameDepth != 0) {
+            teardownPending = true
+            composer.requestDisposal()
+            return
+        }
+        teardownPending = false
         disposed = true
         mountedNodeInspectionState?.ended = true
         mountedNodeInspectionState?.mountedNodes = emptyList()
@@ -914,6 +942,7 @@ class RenderSession(
         activeTimingCapture?.endSession()
         activeTimingCapture = null
         requestRender = null
+        preparedFrame?.let { pending -> disposeOperation { abortPreparedFrame(pending) } }
         preparedFrame = null
         awaitingActivation = false
         disposeOperation {

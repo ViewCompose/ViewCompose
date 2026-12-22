@@ -299,6 +299,19 @@ wrapper, the engine propagates that transaction marker only for the synchronous 
 it in `finally`; the wrapper therefore cannot hide key-owned state replacement or retain transfer
 state after failure.
 
+## Recovering the root after a failed render
+
+In the unreleased checkout, changing a root's `zIndex` can add or remove a decoration host.
+The previous host owns its Views until replacement binding succeeds. On failure the renderer
+discards only the candidate. A retry can still use the committed roots. A close inside a frame
+immediately blocks further activation and releases the final roots when dispatch returns.
+
+On API 28 under Robolectric, the two direction changes went from 0/2 valid recoveries at
+`4e6a565c` to 2/2 at `612994e3` (+100 percentage points, **improved**). Both fixed-host controls
+passed twice. `RootHostRecoveryTest` checks parent identity, tags, successful retry, single
+release and rejection after insertion. Keep these checks when changing root ownership. This
+exercise did not inject a shadow backend failure or measure draw timing.
+
 ## Related documentation
 
 - [Five-layer architecture](../../architecture/decisions/0002-five-layer-runtime-module-architecture.md)

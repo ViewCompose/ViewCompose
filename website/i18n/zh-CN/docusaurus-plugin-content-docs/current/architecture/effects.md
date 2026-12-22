@@ -30,7 +30,7 @@ evidence:
   - viewcompose-ui-foundation/src/test/java/com/viewcompose/ui/foundation/runtime/ProduceStateTest.kt
   - viewcompose-runtime/src/test/java/com/viewcompose/runtime/SnapshotFlowTest.kt
 translation_source: architecture/effects.md
-translation_source_hash: 2fd9edfbc11d561d7efae40a6468c08128d87e9503e5e8d26a44eb4a8f1d5254
+translation_source_hash: e1b4edc27513921d8d028ae923ab4214d9c61edfcd2988a8de6fe54b8fd21e69
 translation_status: current
 ---
 
@@ -60,6 +60,11 @@ Composition Commit 只重试 Pending 激活。若该值先离开组合，则会�
 Metadata，其中包含 Effect Kind、Operation、结构 Scope、Slot 和不持有原 Key 对象的摘要。
 `RenderFailure` 提供 Host Frame ID。Debug Render Session 还会在这些回调占用至少一个 16 ms
 帧时发出警告；Release Session 不执行计时工作。
+
+在回调中请求关闭会话也会立即终止后续激活。正在执行的回调可以结束，退出清理会继续。
+待激活的记忆对象会被放弃，后续副作用、原生提交和浮层提交会跳过。只有组合所有者需要先调用
+`ComposerLite.requestDisposal()`，等分发结束后再调用 `dispose()`。应用直接使用会话的
+`dispose()`。参见[会话回归验证](../modules/viewcompose-ui-foundation/README.md)。
 
 ## 选择 Effect
 

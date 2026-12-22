@@ -1,6 +1,6 @@
 ---
 translation_source: modules/viewcompose-runtime/README.md
-translation_source_hash: 035b1acac76d9d4121c657da99701b63b2201c955ba3dc38a45b22eb13b3ecfa
+translation_source_hash: 92549ba3e4af8e4b2ed50db26823bab149977711db49d9a249e0a1b7a8ef6ee0
 translation_status: current
 schema_version: 2
 document_id: module.viewcompose-runtime
@@ -228,6 +228,18 @@ JVM target 11 和相同源码聚合测试工具，不证明延迟改善、Androi
 626 个既有用例仍全部通过，通过率不变。加上新增的 9 个用例，共通过 635/635。
 这些 JDK 21 检查覆盖分支选择、通知和清理，未测量安卓帧耗时或内存用量。
 保留这些回归测试，并在下一个候选版本上复验。
+
+## 当前源码中的回调终止
+
+所有者若需在回调里关闭组合，可在组合线程调用 `ComposerLite.requestDisposal()`。当前回调和退出清理
+会执行完毕，尚未激活的任务不会启动，待执行的副作用也会跳过。分发结束后，所有者必须在
+`finally` 中调用 `dispose()`，示例见 `terminalComposerSample`。在回调中直接重入
+`dispose()` 仍会失败。普通调用方可继续在分发之外直接关闭。
+
+在 API 28 会话复现用例中，从 `SideEffect` 关闭时，活动副作用的终止比例从 `4e6a565c` 的
+0/1 提升到 `4ee8fa92` 的 1/1，增加 100 个百分点，结论为 **改善**（`improved`）。
+JVM 测试 `ComposerLiteTest` 还验证了一个活动观察者收到遗忘通知，一个待激活观察者收到放弃通知。
+修改回调分发时保留两项测试。这些计数仅覆盖同步资源归属。
 
 ## 相关文档
 

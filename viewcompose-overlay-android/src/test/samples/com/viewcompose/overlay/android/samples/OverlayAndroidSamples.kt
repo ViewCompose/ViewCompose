@@ -23,6 +23,15 @@ fun overlayRenderContainerSample(container: ViewGroup): RenderContainerHandle {
     return container.asOverlayRenderContainerHandle()
 }
 
+/** Removes all requests and still ends the session if a dismissal reports an error. */
+fun omitOverlayRequestsSample(host: AndroidOverlayHost, owner: com.viewcompose.ui.foundation.OverlaySessionId) {
+    try {
+        host.commit(owner, emptyList())
+    } finally {
+        host.clear(owner)
+    }
+}
+
 /** Disposes an owned session while preserving every cleanup failure for the caller. */
 fun clearOverlaySessionSample(
     host: com.viewcompose.ui.foundation.OverlayHost,

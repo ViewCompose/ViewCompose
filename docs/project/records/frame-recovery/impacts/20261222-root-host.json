@@ -1,0 +1,64 @@
+{
+  "schema_version": 2,
+  "impact_id": "impact.frame-recovery-root-host",
+  "change": "changed",
+  "breaking": false,
+  "artifact": "viewcompose-host-android",
+  "symbol_id": "com.viewcompose.host.android.runtime.AndroidCoreRenderEngine.renderInto",
+  "capability_id": "host.android-container",
+  "q_level": "Q3",
+  "contract_fields": [
+    "behavior",
+    "state",
+    "lifecycle",
+    "concurrency",
+    "callbacks",
+    "failure",
+    "performance",
+    "compatibility"
+  ],
+  "documentation": {
+    "kdoc": {
+      "status": "updated",
+      "targets": [
+        "com.viewcompose.host.android.runtime.AndroidCoreRenderEngine.renderInto"
+      ]
+    },
+    "module": {
+      "status": "updated",
+      "targets": [
+        "module.viewcompose-host-android"
+      ]
+    },
+    "sample": {
+      "status": "not-applicable",
+      "rationale": "The existing renderIntoSample demonstrates the same owner and retry input. RootHostRecoveryTest injects the platform faults."
+    },
+    "reference": {
+      "status": "not-applicable",
+      "rationale": "The implementation preserves the published host signatures and reference route. The current checkout describes the stronger transaction boundary in engine KDoc."
+    },
+    "architecture": {
+      "status": "updated",
+      "targets": [
+        "architecture.render-failures"
+      ]
+    },
+    "tutorial": {
+      "status": "not-applicable",
+      "rationale": "The normal render and disposal sequence used by tutorials is unchanged. Fault injection is covered in the owning tests."
+    },
+    "guide": {
+      "status": "not-applicable",
+      "rationale": "The module manual and architecture describe the failure boundary. Host installation, dependencies and configuration remain unchanged."
+    },
+    "migration": {
+      "status": "not-applicable",
+      "rationale": "The correction preserves signatures and existing ownership obligations. No source or configuration migration is required."
+    },
+    "redirect": {
+      "status": "not-applicable",
+      "rationale": "No symbol identity, package, owner, or documentation route moves."
+    }
+  }
+}

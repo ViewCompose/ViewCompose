@@ -297,27 +297,14 @@ internal object ViewTreePatchPipeline {
         return failures
     }
 
-    /**
-     * Rolls back failed View-tree changes using recorded checkpoints.
-     * Rolls back failed View tree mutations from checkpoints.
-     */
+    /** Rolls back failed View tree mutations without replacing the triggering error. */
     internal fun rollbackTransaction(
         transaction: RenderTransaction,
         cause: Throwable,
         defaultRippleColor: Int,
     ) {
-        fun bestEffort(block: () -> Unit) {
-            try {
-                block()
-            } catch (rollbackError: Throwable) {
-                cause.addSuppressed(rollbackError)
-            }
-        }
-
-        // Remove newly inserted Views first, then restore mounted-node state and container order.
-        // Newly inserted Views are removed first, then previous mounted-node and container state is restored.
         transaction.insertedNodes.toList().asReversed().forEach { mountedNode ->
-            bestEffort {
+            cause.attemptCleanup {
                 (mountedNode.view.parent as? ViewGroup)?.let { parent ->
                     parent.removeView(mountedNode.view)
                     DecorationChildDrawingOrder.invalidate(parent)
@@ -325,19 +312,9 @@ internal object ViewTreePatchPipeline {
             }
         }
 
+        restoreCheckpoints(transaction, cause)
         transaction.mountedCheckpoints.values.forEach { checkpoint ->
-            checkpoint.mountedNode.vnode = checkpoint.vnode
-            ViewNodeToolingRegistry.bind(
-                view = checkpoint.mountedNode.view,
-                node = checkpoint.vnode,
-            )
-            checkpoint.mountedNode.children = checkpoint.children
-            checkpoint.mountedNode.disposed = checkpoint.disposed
-            checkpoint.mountedNode.view.layoutParams = checkpoint.layoutParams
-        }
-
-        transaction.mountedCheckpoints.values.forEach { checkpoint ->
-            bestEffort {
+            cause.attemptCleanup {
                 bindView(
                     view = checkpoint.mountedNode.view,
                     node = checkpoint.vnode,
@@ -345,13 +322,15 @@ internal object ViewTreePatchPipeline {
                     resolved = checkpoint.vnode.modifier.resolve(),
                     bindingMode = NodeBindingMode.Rollback,
                 )
+            }
+            cause.attemptCleanup {
                 checkpoint.mountedNode.view.layoutParams = checkpoint.layoutParams
             }
         }
 
         transaction.containerCheckpoints.values.toList().asReversed().forEach { checkpoint ->
             checkpoint.children.forEachIndexed { index, child ->
-                bestEffort {
+                cause.attemptCleanup {
                     val currentParent = child.parent as? ViewGroup
                     if (currentParent !== checkpoint.container) {
                         currentParent?.removeView(child)
@@ -373,7 +352,7 @@ internal object ViewTreePatchPipeline {
         }
 
         transaction.insertedNodes.toList().asReversed().forEach { mountedNode ->
-            bestEffort {
+            cause.attemptCleanup {
                 ViewTreeDisposer.disposeMountedNode(mountedNode)
             }
         }
@@ -395,29 +374,15 @@ internal object ViewTreePatchPipeline {
         adoptedRoots: List<MountedNode>,
         cause: Throwable,
     ) {
-        fun bestEffort(block: () -> Unit) {
-            try {
-                block()
-            } catch (cleanupError: Throwable) {
-                cause.addSuppressed(cleanupError)
-            }
-        }
-
-        transaction.mountedCheckpoints.values.forEach { checkpoint ->
-            checkpoint.mountedNode.vnode = checkpoint.vnode
-            checkpoint.mountedNode.children = checkpoint.children
-            checkpoint.mountedNode.disposed = checkpoint.disposed
-            checkpoint.mountedNode.view.layoutParams = checkpoint.layoutParams
-            ViewNodeToolingRegistry.bind(checkpoint.mountedNode.view, checkpoint.vnode)
-        }
+        restoreCheckpoints(transaction, cause)
         val releaseCandidates = LinkedHashSet<MountedNode>().apply {
             addAll(adoptedRoots)
             addAll(transaction.insertedNodes)
             addAll(transaction.deferredRemovals)
         }
         releaseCandidates.forEach { node ->
-            bestEffort {
-                ViewTreeDisposer.disposeMountedNode(node)
+            cause.attemptCleanup { ViewTreeDisposer.disposeMountedNode(node) }
+            cause.attemptCleanup {
                 (node.view.parent as? ViewGroup)?.let { parent ->
                     parent.removeView(node.view)
                     DecorationChildDrawingOrder.invalidate(parent)
@@ -428,6 +393,27 @@ internal object ViewTreePatchPipeline {
         transaction.insertedNodes.clear()
         transaction.commitEffects.clear()
         transaction.patchRecords.clear()
+    }
+
+    private fun restoreCheckpoints(transaction: RenderTransaction, cause: Throwable) {
+        transaction.mountedCheckpoints.values.forEach { checkpoint ->
+            val node = checkpoint.mountedNode
+            node.vnode = checkpoint.vnode
+            node.children = checkpoint.children
+            node.disposed = checkpoint.disposed
+            // Platform setters can invoke application code. One rejected write must not skip
+            // another checkpoint, replay of the old binding or terminal candidate release.
+            cause.attemptCleanup { ViewNodeToolingRegistry.bind(node.view, checkpoint.vnode) }
+            cause.attemptCleanup { node.view.layoutParams = checkpoint.layoutParams }
+        }
+    }
+
+    private inline fun Throwable.attemptCleanup(block: () -> Unit) {
+        try {
+            block()
+        } catch (secondary: Throwable) {
+            if (secondary !== this) addSuppressed(secondary)
+        }
     }
 
     fun execute(

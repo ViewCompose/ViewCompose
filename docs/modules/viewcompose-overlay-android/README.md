@@ -101,6 +101,20 @@ Normal Activity, Fragment, and navigation roots do not use discovery to select d
 They construct this neutral transport explicitly. A named integration such as Material 3 also
 constructs its adapter explicitly.
 
+## Omitted windows in the current checkout
+
+Both `commit` and `clear` attempt every type-specific delegate before propagating the first
+error with later distinct failures suppressed. Omission ends handle ownership once. A failed
+update remains eligible for retry. See `omitOverlayRequestsSample`.
+
+On 2026-12-22, `OverlayWindowTest` ran on a Xiaomi MI 6 with Android 9 (API 28), using the
+Debug instrumentation APK and the platform dialog and popup presenters. After both windows
+attached, dialog dismissal completed and the test decorator threw. Before root disposal,
+`4ee8fa92` detached 1/2 window roots and `7026fcdb` detached 2/2 in three consecutive runs
+(+50 percentage points, **improved**). The integrated `9d1c513a` build passed again. Each
+surface released once despite a repeated commit and close. Retain the device test for other
+API levels. A platform that refuses dismissal itself is outside this test.
+
 ## Related documentation
 
 - [Overlay architecture decision](../../architecture/decisions/0006-root-scoped-overlay-backend-selection.md)

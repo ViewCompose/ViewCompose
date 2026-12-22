@@ -1,0 +1,68 @@
+{
+  "schema_version": 2,
+  "impact_id": "impact.frame-recovery-activation",
+  "change": "added",
+  "breaking": false,
+  "artifact": "viewcompose-runtime",
+  "symbol_id": "com.viewcompose.runtime.composition.ComposerLite.requestDisposal",
+  "capability_id": "runtime.state",
+  "q_level": "Q3",
+  "contract_fields": [
+    "behavior",
+    "state",
+    "lifecycle",
+    "concurrency",
+    "callbacks",
+    "failure",
+    "performance",
+    "compatibility"
+  ],
+  "documentation": {
+    "kdoc": {
+      "status": "updated",
+      "targets": [
+        "com.viewcompose.runtime.composition.ComposerLite.requestDisposal",
+        "com.viewcompose.runtime.composition.ComposerLite.commitSideEffects",
+        "com.viewcompose.runtime.composition.ComposerLite.dispose"
+      ]
+    },
+    "module": {
+      "status": "updated",
+      "targets": [
+        "module.viewcompose-runtime"
+      ]
+    },
+    "sample": {
+      "status": "updated",
+      "targets": [
+        "com.viewcompose.runtime.samples.terminalComposerSample"
+      ]
+    },
+    "reference": {
+      "status": "not-applicable",
+      "rationale": "The low-level composer member is documented in KDoc for the next generated Runtime reference. The application DSL inventory and released reference remain unchanged."
+    },
+    "architecture": {
+      "status": "updated",
+      "targets": [
+        "architecture.effects"
+      ]
+    },
+    "tutorial": {
+      "status": "not-applicable",
+      "rationale": "The normal render and disposal sequence used by tutorials is unchanged. Fault injection is covered in the owning tests."
+    },
+    "guide": {
+      "status": "not-applicable",
+      "rationale": "The module manual and architecture describe the failure boundary. Host installation, dependencies and configuration remain unchanged."
+    },
+    "migration": {
+      "status": "not-applicable",
+      "rationale": "The new terminal request is additive. Existing serialized callers still dispose directly outside callbacks."
+    },
+    "redirect": {
+      "status": "not-applicable",
+      "rationale": "No symbol identity, package, owner, or documentation route moves."
+    }
+  }
+}

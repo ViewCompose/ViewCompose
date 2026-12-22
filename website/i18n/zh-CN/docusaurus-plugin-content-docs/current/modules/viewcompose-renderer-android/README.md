@@ -1,6 +1,6 @@
 ---
 translation_source: modules/viewcompose-renderer-android/README.md
-translation_source_hash: 19f29a12ba792b21f8ca405311d94bc299437a692da6ab1b3493a009c8db67e3
+translation_source_hash: 11b5f8557a27e0e7ab7823a8ed55c606854f2d64b62e8f034442527225b134e0
 translation_status: current
 ---
 
@@ -464,6 +464,23 @@ Insets；若尚不可用，则先清除旧物理边贡献直至 Android 分发�
 - Animated Size Host 会在 Detach 时取消活动 Animator。首次测量直接应用；后续 Target 从当前显示
   尺寸开始。物理 Retarget 携带最后采样的每秒像素速度；时长 Spec Retarget 会重置速度。父级测量
   Constraint 在每帧保持权威。
+
+## 当前源码中的回滚与结果交付
+
+回滚时逐项尝试恢复布局、重放绑定、修复层级和释放资源，附加错误保存在原异常的
+`suppressed` 列表中。若自定义视图持续拒绝恢复，仍需检查原生状态。来自其他逻辑所有者的视图树
+会直接释放，不会重放前一所有者的绑定。
+
+直接调用 `renderInto` 或 `renderIntoWithTiming` 时，`onReconcile` 收到已提交的结果。
+若它抛错，调用仍返回同一对象。观察者异常排在清理错误之后，操作和节点键均为空。调用返回后再读取
+`commitFailures`，保留 `mountedNodes`，等组合提交后执行一次返回的任务。启用观察者时，任务在调用前
+就标记为已消费，抛错也不会重复执行。标准 Android 宿主没有安装该观察者。已编译的
+`reconcileObserverSample` 演示了这一流程。
+
+以 `4e6a565c` 为基准，在 Robolectric API 28 上，`e5eaf099` 的布局恢复受阻用例恢复了原标签，
+新增节点释放次数从 0/1 提升到 1/1。`9d1c513a` 中，观察者抛错后仍能取得有效根节点，提交任务
+执行次数从 0/1 提升到 1/1。两项均增加 100 个百分点，结论为 **改善**（`improved`）。正常对照持续通过。
+保留多重故障、重复分发和下一帧测试。验证范围限于可重放绑定和直接交付，不涵盖视图内部任意私有状态。
 
 ## 相关文档
 

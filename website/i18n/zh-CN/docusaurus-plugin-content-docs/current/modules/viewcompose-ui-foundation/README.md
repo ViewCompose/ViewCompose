@@ -1,6 +1,6 @@
 ---
 translation_source: modules/viewcompose-ui-foundation/README.md
-translation_source_hash: c04def3f5d56be55c7df6510047560dccef9375b40df1357123e5ab4e8ab00e9
+translation_source_hash: 58ee6f668bddf40c1b6e18037a45491f3048bede117ca2e46a91ce117309686c
 translation_status: current
 ---
 
@@ -383,6 +383,19 @@ Collection Level 是 Q2。六种类型化 Role 共用一条私有 Local Snapshot
 Alpha 硬切把 Frame 数据迁移到 `RenderFrameCompleted`，把 Failure 迁移到
 `RenderFailureObserved`。参见[诊断指南](../../tooling/diagnostics.md)与
 [ADR-0021](../../architecture/decisions/0021-correlated-render-diagnostics-ownership.md)。
+
+## 当前源码中的帧内关闭
+
+会话允许在所有者线程的更新、生命周期、副作用、原生提交或浮层回调中调用 `dispose()`。
+请求一经发出，会话就不再接受渲染。尚未提交的预备组合会被放弃。若分发已开始，后续激活会停止，
+最外层帧退出时释放渲染器实际返回的视图树。预备列表项不能将未完成的树交给复用缓存。
+某项释放抛错时，独立的清理操作仍会继续。参见 `terminalSessionSample` 和
+[副作用顺序](../../architecture/effects.md)。
+
+在 Robolectric API 28 上，分别在更新、副作用和第一个原生提交中关闭会话，`4e6a565c` 残留的
+注册数依次是 2、2、1。`4ee8fa92` 的三项均为 0，总数从 5 降至 0，下降 100%，结论为
+**改善**（`improved`）。普通对照的 50/50 轮始终成对清理。预备激活、属性更新两项回归也通过。
+调整调度器后需复查这些边界。本结果没有测量堆内存滞留或异步 SDK 工作。
 
 ## 相关文档
 

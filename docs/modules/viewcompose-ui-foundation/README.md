@@ -477,6 +477,21 @@ sink is disabled without changing recovery. The alpha hard cut migrates frame da
 [diagnostics guide](../../tooling/diagnostics.md) and
 [ADR-0021](../../architecture/decisions/0021-correlated-render-diagnostics-ownership.md).
 
+## Closing during a frame in the current checkout
+
+A session accepts `dispose()` from an update, lifecycle, side effect, native commit or overlay
+callback on its owner thread. Rendering becomes terminal at the request. A prepared composition
+that has not committed is abandoned. Once dispatch has started, further activations stop and
+the outer frame releases the tree the renderer actually returned. A prepared item cannot transfer
+an unfinished tree to a reuse cache. Independent cleanup continues after a throwing release.
+See `terminalSessionSample` and the [effect order](../../architecture/effects.md).
+
+On Robolectric API 28, closing during update, side effect and the first of two native commits
+left 2, 2 and 1 registrations at `4e6a565c`. At `4ee8fa92` all three left zero (5 to 0 in
+total, down 100%, **improved**). The ordinary control retained 50/50 balanced cycles. The
+prepared-activation and observed-property regressions also pass. Recheck these boundaries
+after scheduler changes. This result does not measure retained heap or asynchronous SDK work.
+
 ## Related documentation
 
 - [Current architecture and module boundaries](../../architecture/overview.md)
