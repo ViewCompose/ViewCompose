@@ -1097,6 +1097,10 @@ fun adaptiveGridSample() {
 }
 
 fun stableSelectionItemIdentitySample() {
+    val choices = mutableListOf(
+        SegmentedControlItem(key = "day", label = "Day"),
+        SegmentedControlItem(key = "week", label = "Week", enabled = false),
+    )
     val nodes = buildVNodeTree {
         NavigationBar(selectedIndex = 0, onItemSelected = {}) {
             Item(key = "inbox", label = "Inbox", icon = ImageSource.Resource(1))
@@ -1108,18 +1112,17 @@ fun stableSelectionItemIdentitySample() {
             )
         }
         SegmentedControl(
-            items = listOf(
-                SegmentedControlItem(key = "day", label = "Day"),
-                SegmentedControlItem(key = "week", label = "Week", enabled = false),
-            ),
+            items = choices,
             selectedIndex = 0,
             onSelectionChange = {},
         )
     }
 
+    choices.clear()
     val navigation = nodes.first().spec as NavigationBarNodeProps
     val segments = nodes.last().spec as SegmentedControlNodeProps
     check(navigation.items.map { it.key } == listOf("inbox", "archive"))
+    check(segments.items.map { it.key } == listOf("day", "week"))
     check(!segments.items.last().enabled)
 }
 

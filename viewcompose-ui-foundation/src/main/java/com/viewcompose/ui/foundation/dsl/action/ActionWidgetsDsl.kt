@@ -195,13 +195,14 @@ fun UiTreeBuilder.IconButton(
 /**
  * Emits a mutually exclusive segmented selection control backed by caller-owned state.
  *
- * [selectedIndex] is snapshotted for this render. The renderer invokes [onSelectionChange]
+ * [items] and [selectedIndex] are captured together. The renderer invokes [onSelectionChange]
  * synchronously with the requested index; the caller must publish the accepted state in a later
  * render. Appearance resolves once from instance, scoped, and semantic defaults in that order.
  *
  * @sample com.viewcompose.ui.foundation.samples.stableSelectionItemIdentitySample
  * @receiver active tree builder that receives the emitted SegmentedControl node
- * @param items ordered stable segment snapshots with label and per-item enabled state
+ * @param items copied in order at declaration in linear time. Keep keys stable and do not mutate
+ *   the list during the call. Later list edits affect only a subsequent declaration.
  * @param selectedIndex currently selected item index, or `-1` only when [items] is empty
  * @param onSelectionChange callback receiving a requested item index on the renderer thread
  * @param size interaction-density tier used for typography, padding, and minimum height
@@ -221,12 +222,13 @@ fun UiTreeBuilder.SegmentedControl(
     key: Any? = null,
     modifier: Modifier = Modifier,
 ) {
+    val snapshot = items.toList()
     val appearance = SegmentedControlDefaults.resolve(size, enabled, overrides)
     emit(
         type = NodeType.SegmentedControl,
         key = key,
         spec = SegmentedControlNodeProps(
-            items = items,
+            items = snapshot,
             selectedIndex = selectedIndex,
             onSelectionChange = onSelectionChange,
             enabled = enabled,
@@ -251,7 +253,7 @@ fun UiTreeBuilder.SegmentedControl(
             .semantics {
                 collectionInfo = SemanticsCollectionInfo(
                     rowCount = 1,
-                    columnCount = items.size,
+                    columnCount = snapshot.size,
                     selectionMode = SemanticsCollectionSelectionMode.Single,
                 )
             }
