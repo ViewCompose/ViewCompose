@@ -195,14 +195,13 @@ fun UiTreeBuilder.IconButton(
 /**
  * Emits a mutually exclusive segmented selection control backed by caller-owned state.
  *
- * [items] and [selectedIndex] are captured together. The renderer invokes [onSelectionChange]
+ * [selectedIndex] is snapshotted for this render. The renderer invokes [onSelectionChange]
  * synchronously with the requested index; the caller must publish the accepted state in a later
  * render. Appearance resolves once from instance, scoped, and semantic defaults in that order.
  *
  * @sample com.viewcompose.ui.foundation.samples.stableSelectionItemIdentitySample
  * @receiver active tree builder that receives the emitted SegmentedControl node
- * @param items copied in order at declaration in linear time. Keep keys stable and do not mutate
- *   the list during the call. Later list edits affect only a subsequent declaration.
+ * @param items ordered stable segment snapshots with label and per-item enabled state
  * @param selectedIndex currently selected item index, or `-1` only when [items] is empty
  * @param onSelectionChange callback receiving a requested item index on the renderer thread
  * @param size interaction-density tier used for typography, padding, and minimum height

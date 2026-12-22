@@ -148,6 +148,13 @@ See the [advanced-shadow guide](../guides/shadows.md) and
 [Shadow Android module manual](../modules/viewcompose-shadow-android/README.md) for application and
 backend details.
 
+### 3.5 Native accessibility delegates
+
+A role decorates the host node. The original delegate still owns the virtual node provider,
+actions, event population, delivery and child-event vetoes. Preserve a null provider or a
+false decision. Removing the role restores the captured delegate. Check virtual descendants
+before, during and after the change, including action dispatch through the system tree.
+
 ## 4. Generated capability ownership
 
 The source scanner discovers application-facing public/protected DSL, Modifier, component, host,

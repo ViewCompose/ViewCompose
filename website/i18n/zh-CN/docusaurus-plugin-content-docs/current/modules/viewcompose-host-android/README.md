@@ -1,6 +1,6 @@
 ---
 translation_source: modules/viewcompose-host-android/README.md
-translation_source_hash: 4150fd163b8fcca303f56f01935dd8e8c60727a048812772610f895ab7f350c0
+translation_source_hash: 74966a8ec01990443029812be594277c11ef581b98496d205fb311fd20649857
 translation_status: current
 ---
 
@@ -265,6 +265,18 @@ Target 会直接失败，不会触发整树渲染。当 Lazy Presentation 跨 Re
 `612994e3` 的 2/2，增加 100 个百分点，结论为 **改善**（`improved`）。两个宿主不变的对照均在
 修复前后通过。`RootHostRecoveryTest` 检查父级身份、标签、重试、单次释放以及插入后被拒绝的情形。
 今后调整根视图归属时需保留这些检查。本次没有向阴影后端注入故障，也没有测量绘制耗时。
+
+## 当前源码的 Android 窗口验证
+
+`AndroidInputWindowTest` 使用仅供测试的活动。在小米 6（API 28）上，给 `d2c72bd0`
+加入测试后，输入法批次中断后保存、添加角色时保留虚拟子节点两项均失败。修复后两项均通过，
+从 0/2 提升至 2/2，增加 100 个百分点，结论为改善（`improved`）。基线在每项首个失败断言处停止，
+后续断言没有真机对照数据。
+
+在 `79a170e2` 上连续两轮各通过 3/3 项，还验证了拒绝插入、切为只读时清除组字状态，
+以及改变传入密度时复用组件。系统自动化在添加角色前、期间及移除后均能找到并点击虚拟子节点。
+测试直接调用输入接口并检查原生提示属性。还需在 API 24 和目标 API 36 上配合真实输入法、
+`TalkBack` 及受支持的自动填充服务复测，才能判断服务兼容性。
 
 ## 相关文档
 

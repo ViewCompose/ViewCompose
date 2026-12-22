@@ -1,6 +1,6 @@
 ---
 translation_source: modules/viewcompose-ui-foundation/README.md
-translation_source_hash: 58ee6f668bddf40c1b6e18037a45491f3048bede117ca2e46a91ce117309686c
+translation_source_hash: 069d5493642d18398041c4b73922e68a54261d42221f66634e86857e828cf91f
 translation_status: current
 ---
 
@@ -396,6 +396,18 @@ Alpha 硬切把 Frame 数据迁移到 `RenderFrameCompleted`，把 Failure 迁�
 注册数依次是 2、2、1。`4ee8fa92` 的三项均为 0，总数从 5 降至 0，下降 100%，结论为
 **改善**（`improved`）。普通对照的 50/50 轮始终成对清理。预备激活、属性更新两项回归也通过。
 调整调度器后需复查这些边界。本结果没有测量堆内存滞留或异步 SDK 工作。
+
+## 当前源码中复用的组件
+
+即使键保持不变，`NavigationBar` 也会根据节点密度计算指示器、内边距和角标尺寸，
+并按字体缩放计算角标文字。`SegmentedControl` 在验证前复制有序选项，
+`BasicTextField` 和 `TextField` 复制自动填充提示集合。复制时间随元素数量线性增长。
+请保持键稳定，声明期间不要修改集合。之后的修改在下次声明时生效。
+
+同一组导航、分段选项和提示检查在 `d2c72bd0` 上分别通过 2/4、2/5、1/3，
+在 `79a170e2` 上分别通过 4/4、5/5、3/3。合计由 5/12 提升至 12/12，
+增加 58.33 个百分点，结论为改善（`improved`）。测试覆盖输入快照和原生视图复用，
+尚未验证系统配置分发和自动填充服务选择。后续需在 API 26 及以上版本配合系统缩放和已启用的服务复测。
 
 ## 相关文档
 

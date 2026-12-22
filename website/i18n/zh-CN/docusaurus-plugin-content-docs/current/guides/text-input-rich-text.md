@@ -1,6 +1,6 @@
 ---
 translation_source: guides/text-input-rich-text.md
-translation_source_hash: 1d7652133bc74cec88e1124ebd6bed4fb52ad096fc5b8e72930f1642178d0be7
+translation_source_hash: aa2d0d6afd573eccc09c4ce46d6013fed821ed29660da3bd659b32d0033988a9
 translation_status: current
 ---
 
@@ -79,6 +79,10 @@ fun UiTreeBuilder.SharedContentField() {
 Transformation 返回文档表示插入，返回 `null` 表示拒绝归一化 Payload；它不能保留平台数据、
 加载 URI、阻塞 I/O 或启动工作。接受的内容经过 `InputTransformation`，替换选区、结束组合输入
 并形成一个撤销单元。不支持的 Clip Item 会作为 Remaining Content 返回平台。
+
+策略拒绝插入时，编辑器会消费可处理的文本、`HTML` 和 `URI` 条目，防止系统默认路径再次插入。
+只读或禁用的输入框也会消费这些条目，且不会调用策略。仅含 `Intent` 等不受支持的条目仍随剩余内容返回。
+对混合剪贴内容，拒绝插入后既要核对返回的条目，也要确认文档、选区和撤销历史均未改变。
 
 ## 验证任务
 

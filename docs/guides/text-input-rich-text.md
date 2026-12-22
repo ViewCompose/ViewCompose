@@ -108,6 +108,12 @@ normalized payload; it must not retain platform data, load URIs, block on I/O, o
 Accepted content runs through `InputTransformation`, replaces the selection, ends composition, and
 forms one undo unit. Unsupported clip items return to the platform as remaining content.
 
+When a policy rejects an insertion, the editor consumes the supported text, HTML and URI
+items so Android cannot insert them again by default. Read-only and disabled fields do the
+same without calling the policy. An unsupported item such as an intent alone stays in the
+remaining payload. For a mixed clip, check both the returned items and the unchanged document,
+selection and undo history after rejection.
+
 ## Verify the task
 
 Compile with `./gradlew :samples:tutorials:compileDebugKotlin`, then verify:

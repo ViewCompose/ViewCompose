@@ -174,10 +174,9 @@ class NavigationBarScope internal constructor() {
 /**
  * Emits a bottom navigation bar backed by caller-owned destination selection.
  *
- * [selectedIndex] is a snapshot. The renderer invokes [onItemSelected]
+ * [selectedIndex] is a snapshot for this render. The renderer invokes [onItemSelected]
  * synchronously with a requested destination index; the caller publishes accepted state in a
- * later render. Android resolves item geometry and badge text from each render's captured
- * density and font scale, including retained destinations after configuration changes.
+ * later render. Appearance resolves once from instance, scoped, and semantic defaults.
  *
  * Every destination requires a stable key. Selection changes patch only the affected keyed
  * presentations, and parent/item accessibility metadata uses logical order even when physical

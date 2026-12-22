@@ -1,6 +1,6 @@
 ---
 translation_source: architecture/text-input.md
-translation_source_hash: b716d01533b96f208464a2af818b1c3feb2fcbf8622cfa3e7480ad9ef8c223cc
+translation_source_hash: 40b26f84c8bae8f51e08ea7d0035fb0b7a0288e02579e17e141e8a780e34b135
 translation_status: current
 ---
 
@@ -63,6 +63,10 @@ Renderer 创建原生 `ViewComposeEditText`，并通过 `AndroidTextFieldControl
 
 原生 View 继续拥有 Glyph Shaping、Bidi、断行、光标与选区 Handle、硬件键盘、拼写检查、
 Autofill、无障碍文本遍历和手写笔输入。
+
+每个输入连接独立维护批次深度。关闭或替换连接时，先停用旧连接，再执行原生清理、结束组字，
+并将待处理输入一次性提交给原状态。仅重绑样式时保留未完成批次，显式替换值优先于未提交输入。
+切为只读或禁用时不得恢复关闭前的组字范围。关闭后保存的是已接受的文档和选区，不含活动组字。
 
 ## 5. Receive Content 与富文本显示
 

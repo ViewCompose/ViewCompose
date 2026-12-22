@@ -492,6 +492,19 @@ total, down 100%, **improved**). The ordinary control retained 50/50 balanced cy
 prepared-activation and observed-property regressions also pass. Recheck these boundaries
 after scheduler changes. This result does not measure retained heap or asynchronous SDK work.
 
+## Retained components in the current checkout
+
+`NavigationBar` uses the node's density for indicator, padding and badge geometry and its
+scaled text units for badge text, even when keys stay the same. `SegmentedControl` copies
+the ordered items before validation. `BasicTextField` and `TextField` copy the autofill
+hint set. Each copy costs linear time in the number of entries. Keep keys stable and avoid
+mutating a collection during declaration. Later edits are visible on the next declaration.
+
+The same navigation, segment and hint checks passed 2/4, 2/5 and 1/3 at `d2c72bd0` and
+4/4, 5/5 and 3/3 at `79a170e2` (5/12 to 12/12, up 58.33 percentage points, **improved**).
+They exercise captured input and native reuse, not OS configuration dispatch or autofill
+service selection. Repeat with system scaling and an enabled service on API 26 or later.
+
 ## Related documentation
 
 - [Current architecture and module boundaries](../../architecture/overview.md)

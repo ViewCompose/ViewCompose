@@ -152,7 +152,6 @@ import com.viewcompose.ui.node.ImageSource
 import com.viewcompose.ui.node.LazyItemTable
 import com.viewcompose.ui.node.LazyItemTableUpdate
 import com.viewcompose.ui.node.SegmentedControlItem
-import com.viewcompose.ui.node.TextFieldAutofillHint
 import com.viewcompose.ui.node.NodeType
 import com.viewcompose.ui.node.TextAlign
 import com.viewcompose.ui.node.TextOverflow
@@ -865,8 +864,9 @@ fun modalBottomSheetAppearanceSample() {
     check(overlayStore.currentRequests().size == 1)
 }
 
+/** [BasicTextField] copies autofill categories at declaration, before the caller can reuse its set. */
 fun basicTextFieldStyleSample() {
-    val categories = mutableSetOf(TextFieldAutofillHint.Username)
+    val categories = mutableSetOf(com.viewcompose.ui.node.TextFieldAutofillHint.Username)
     val style = BasicTextFieldStyle(
         cursorColor = 0xFF0055AA.toInt(),
         textColor = 0xFF101820.toInt(),
@@ -890,7 +890,7 @@ fun basicTextFieldStyleSample() {
     val spec = node.spec as TextFieldNodeProps
 
     categories.clear()
-    check(spec.autofillHints == setOf(TextFieldAutofillHint.Username))
+    check(spec.autofillHints == setOf(com.viewcompose.ui.node.TextFieldAutofillHint.Username))
     check(spec.backgroundColor == style.containerColor)
     check(spec.cursorColor == style.cursorColor)
     check(spec.minHeight == style.minimumHeight)
@@ -1101,6 +1101,10 @@ fun adaptiveGridSample() {
     check(grid.items.first().span == GridItemSpan.FullLine)
 }
 
+/**
+ * [SegmentedControl] captures the ordered items at declaration. Keep keys stable across renders.
+ * [NavigationBar] also retains keyed items when Android rebinds their density-dependent geometry.
+ */
 fun stableSelectionItemIdentitySample() {
     val choices = mutableListOf(
         SegmentedControlItem(key = "day", label = "Day"),

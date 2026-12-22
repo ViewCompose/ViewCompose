@@ -613,6 +613,20 @@ observer returned usable roots and raised dispatched commits from 0/1 to 1/1. Bo
 duplicate-dispatch and next-render tests. These checks cover replayable bindings and direct
 delivery, without guaranteeing recovery of arbitrary private state inside a View.
 
+## Editor and accessibility bindings in the current checkout
+
+Closing or replacing an input connection drains its unfinished batch once. A late call
+from that connection cannot complete a newer batch. Switching to read-only finishes active
+composition. A rejected paste cannot fall through to native insertion. A semantics role
+keeps the original accessibility delegate's provider, actions and event decisions.
+
+On Robolectric API 28 and 35, the same editor, content and delegate checks went from
+10/26 at `d2c72bd0` to 26/26 at `79a170e2` (up 61.54 percentage points, **improved**).
+Two suites exercise the same rejected drag on each SDK. Counting it once per SDK gives
+10/24 to 24/24 (up 58.33 points). These checks cover bridge behavior. Use the
+[host window checks](../viewcompose-host-android/README.md) and repeat with real services
+when changing input or accessibility routing.
+
 ## Related documentation
 
 - [Current architecture and module boundaries](../../architecture/overview.md)
