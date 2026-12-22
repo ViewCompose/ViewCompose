@@ -1,6 +1,6 @@
 ---
 translation_source: tooling/performance.md
-translation_source_hash: 3e0d5dfccc503ce47ff636795159bb4901c14df2720f1fd581d565cc57fd4424
+translation_source_hash: aa0f48cead0f65fb2ee9d2b6909beeab569a6945875ac9fa24d9c0fe630e9cb9
 translation_status: current
 ---
 
@@ -150,6 +150,10 @@ root 或策略变更，并在拉取最后一份结果后完整恢复。
 2026-12-22 用合成数据复测场景无交集和指标缺失两种输入，拒绝数从 0/2 提高到 2/2
 （提高 100 个百分点，**改善**）。相同数据仍通过 84/84 项检查，固定对照并将被测开销加倍时
 仍有 84/84 项失败（单场景为 4/4）。这仅验证报告判定，性能结论仍需在匹配的设备条件下实测。
+
+单个文件内和多个分片之间的方法名都必须唯一。同一组复测中，原先慢样本在前时通过 4/4 项，
+顺序颠倒后失败 4/4 项。现在两种顺序都判为输入无效（拒绝数从 0/2 增至 2/2，提高 100 个百分点，
+**改善**）。跨文件重复仍会被拒绝。每个方法只提交一次测量，重试数据单独保存。
 
 发布态权威基线是 `ReleaseBaselineBenchmark`：
 

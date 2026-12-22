@@ -363,7 +363,10 @@ def benchmark_entries(result: dict[str, Any]) -> dict[str, dict[str, Any]]:
     indexed: dict[str, dict[str, Any]] = {}
     for entry in entries:
         if isinstance(entry, dict) and isinstance(entry.get("name"), str):
-            indexed[entry["name"]] = entry
+            name = entry["name"]
+            if name in indexed:
+                raise ValueError(f"Duplicate benchmark name {name!r} in benchmark result.")
+            indexed[name] = entry
     incomplete: list[str] = []
     complete_scenarios = 0
     for contract in SCENARIOS:

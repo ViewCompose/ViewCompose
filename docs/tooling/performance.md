@@ -201,6 +201,12 @@ On 2026-12-22, synthetic disjoint and missing-metric inputs went from 0/2 to 2/2
 the subject cost with fixed controls still failed 84/84 (4/4 for a single scenario).
 This verifies report decisions only. Use matched device runs for performance conclusions.
 
+Method names must be unique within a file and across split results. On the same replay,
+putting the slow duplicate first used to pass 4/4 checks and reversing the order failed
+4/4. Both orders are now rejected as invalid (0/2 to 2/2, +100 percentage points,
+**improved**). Split-file rejection still passes. Supply one measurement per method and
+keep retries separate.
+
 `ReleaseBaselineBenchmark` is the release authority:
 
 1. The target is R8-optimized, resource-shrunk, and non-debuggable.

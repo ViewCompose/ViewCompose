@@ -275,6 +275,16 @@ class CompareMacrobenchmarksTest(unittest.TestCase):
         self.assertEqual(root, source)
         self.assertEqual(complete["benchmarks"], merged["benchmarks"])
 
+    def test_rejects_duplicate_method_in_one_file_in_either_order(self) -> None:
+        for slow_first in (True, False):
+            with self.subTest(slow_first=slow_first):
+                raw = result()
+                first = raw["benchmarks"][0]
+                slow = result(viewcompose_multiplier=2)["benchmarks"][0]
+                raw["benchmarks"].insert(0 if slow_first else len(raw["benchmarks"]), slow)
+                with self.assertRaisesRegex(ValueError, f"Duplicate benchmark name '{first['name']}'"):
+                    comparison.benchmark_entries(raw)
+
     def test_rejects_duplicate_method_in_split_results(self) -> None:
         complete = result()
         partial = dict(complete)
