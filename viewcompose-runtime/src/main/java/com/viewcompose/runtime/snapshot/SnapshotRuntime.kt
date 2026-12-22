@@ -110,20 +110,17 @@ internal object SnapshotRuntime {
         }
     }
 
-    /** Identifies a frozen read view and its local mutations without aliasing sibling snapshots. */
-    fun currentReadToken(): Long {
+    /** The active read view, including any local writes, or null for unpinned global reads. */
+    fun currentReadSnapshot(): Snapshot? {
         val snapshot = contextStack.get()?.peekLast()?.snapshot
         snapshot?.ensureActive()
-        val identity = snapshot?.tokenId ?: currentGlobalId()
-        val version = (snapshot as? MutableSnapshot)?.localWriteVersion ?: 0
-        return (identity.toLong() shl 32) or (version.toLong() and 0xFFFFFFFFL)
+        return snapshot
     }
 
     /** Reads state from local writes, the frozen inherited view, or pinned global history. */
     fun readStateValue(state: SnapshotStateObject): Any? {
-        val snapshot = contextStack.get()?.peekLast()?.snapshot
+        val snapshot = currentReadSnapshot()
         if (snapshot != null) {
-            snapshot.ensureActive()
             readPendingValue(snapshot, state)?.let { return it.value }
         }
         return state.readAny(currentReadId())
@@ -327,6 +324,7 @@ internal object SnapshotRuntime {
         value: Any?,
     ) {
         snapshot.localWriteVersion += 1
+        snapshot.clearDerivedReads()
         snapshot.writes[state] = SnapshotPendingValue(
             value,
             (snapshot.tokenId.toLong() shl 32) or (snapshot.localWriteVersion.toLong() and 0xFFFFFFFFL),

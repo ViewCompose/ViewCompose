@@ -1,7 +1,9 @@
 package com.viewcompose.runtime
 
-import java.util.concurrent.atomic.AtomicBoolean
+import com.viewcompose.runtime.state.DerivedStateCache
+import com.viewcompose.runtime.state.DerivedStateImpl
 import com.viewcompose.runtime.state.SnapshotStateObject
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** A buffered value and the identity of the write that produced it, including explicit nulls. */
 internal data class SnapshotPendingValue(val value: Any?, val version: Long)
@@ -51,6 +53,20 @@ open class Snapshot internal constructor(
     internal var inheritedValues: Map<SnapshotStateObject, SnapshotPendingValue> = emptyMap(),
 ) : AutoCloseable {
     private val disposed = AtomicBoolean(false)
+    private var derivedReads: MutableMap<DerivedStateImpl<*>, DerivedStateCache<*>>? = null
+
+    // A pinned or mutable reader owns its cache only for this exact view. An observation
+    // that outlives the view owns its subscription independently until it is disposed.
+    internal fun <T> derivedRead(state: DerivedStateImpl<T>): DerivedStateCache<T> {
+        val reads = derivedReads ?: mutableMapOf<DerivedStateImpl<*>, DerivedStateCache<*>>()
+            .also { derivedReads = it }
+        @Suppress("UNCHECKED_CAST")
+        return reads.getOrPut(state) { DerivedStateCache<T>() } as DerivedStateCache<T>
+    }
+
+    internal fun clearDerivedReads() {
+        derivedReads = null
+    }
 
     /**
      * Runs [block] with this snapshot as the current read context on the calling thread.
@@ -81,6 +97,7 @@ open class Snapshot internal constructor(
      */
     open fun dispose() {
         if (disposed.compareAndSet(false, true)) {
+            clearDerivedReads()
             inheritedValues = emptyMap()
             SnapshotRuntime.disposeSnapshot(readId)
         }
@@ -133,7 +150,8 @@ open class Snapshot internal constructor(
          *
          * When called inside a mutable snapshot, the transaction applies to the parent buffer;
          * otherwise it applies to global state. If [block] throws, no apply is attempted. The
-         * temporary snapshot is disposed in every outcome.
+         * temporary snapshot is disposed in every outcome. If a mutation policy throws during
+         * apply, none of the transaction's writes reach the parent or global state.
          * After publication, all affected observations are attempted. If notification throws, the
          * writes remain committed and the first callback failure is rethrown with later failures
          * suppressed; callers must not retry the transaction as though its writes were abandoned.
@@ -189,7 +207,8 @@ class MutableSnapshot internal constructor(
      *
      * The operation is atomic: a [SnapshotApplyResult.Failure] leaves the destination unchanged and
      * allows the caller to adjust or retry the active snapshot. A successful result, including an
-     * empty apply, prevents any subsequent apply call.
+     * empty apply, prevents any subsequent apply call. If a mutation policy throws before
+     * publication, the destination is unchanged and this snapshot remains active.
      * Publication makes the snapshot terminal before invalidation callbacks run. Every affected
      * observation is attempted; the first callback failure is rethrown with later failures
      * suppressed, without rolling back committed writes. A failed notification is not a retryable

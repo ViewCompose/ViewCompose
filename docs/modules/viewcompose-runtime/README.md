@@ -237,6 +237,20 @@ candidate can retry, and a net-zero apply leaves the version unchanged. Notifica
 failures still occur after commit. These are deterministic JVM checks on JDK 21 and Kotlin
 2.2.10. Verify the next published artifact separately.
 
+### Derived reads across snapshots
+
+In this unreleased checkout, reading a historical or abandoned branch leaves the live
+composition subscribed to its original inputs. A committed branch switch still moves the
+subscription. Dispose explicit observations as well as the snapshots that produced them.
+
+On December 22, 2026, the five `DerivedSnapshotIsolationTest` cases went from 0/5 with only
+the publication fix to 5/5 with both fixes (+100 percentage points, `improved`). The original
+17 review cases went from 10/17 at `6f31f806` to 17/17 (+41.18 percentage points). All 626
+existing Runtime, Text Core, UI Contract and Foundation tests passed again by name (no change).
+The nine new tests bring the total to 635/635. These JDK 21 checks cover branch selection,
+notification and cleanup. They do not measure Android frame time or memory use. Retain the
+regressions and repeat the checks against the next release candidate.
+
 ## Related documentation
 
 - [State and snapshot architecture](../../architecture/state-snapshots.md)
@@ -263,13 +277,13 @@ to a remembered `RememberObserver`; application UI uses the effect APIs from
 callback re-entry boundaries. Remember activation failures are retryable, and explicit keyed
 siblings move as complete scopes while duplicate effective identities fail fast.
 
-## Final runtime validation
+## Earlier runtime validation at `6f31f806`
 
 The final candidate adds one more terminal-context regression: global notifications execute against
 the committed global view even when `apply()` is called inside `enter()`. The caller's context is
 restored afterward, so the applied snapshot still rejects further reads/writes. The new case first
 failed and then passed after notification context isolation. The complete Gradle task
-`:viewcompose-runtime:test` passes 116 tests, including 19 hardening cases, with zero failures or
+`:viewcompose-runtime:test` passed 116 tests, including 19 hardening cases, with zero failures or
 skips. Compared with the four accepted audit defects, correctness remains **improved**, with all
 four probes corrected; expanded coverage is not a performance measurement. The next action is to
 retain the module regressions and use separate device/fan-out benchmarks for performance acceptance.

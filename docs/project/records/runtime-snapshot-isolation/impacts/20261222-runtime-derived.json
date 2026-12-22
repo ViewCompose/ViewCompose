@@ -1,0 +1,64 @@
+{
+  "schema_version": 2,
+  "impact_id": "impact.runtime-snapshot-isolation-derived",
+  "change": "changed",
+  "breaking": false,
+  "artifact": "viewcompose-runtime",
+  "symbol_id": "com.viewcompose.runtime.derivedStateOf",
+  "capability_id": "runtime.state",
+  "q_level": "Q3",
+  "contract_fields": [
+    "behavior",
+    "state",
+    "lifecycle",
+    "concurrency",
+    "callbacks",
+    "failure",
+    "performance",
+    "compatibility"
+  ],
+  "documentation": {
+    "kdoc": {
+      "status": "updated",
+      "targets": [
+        "com.viewcompose.runtime.derivedStateOf"
+      ]
+    },
+    "module": {
+      "status": "updated",
+      "targets": [
+        "module.viewcompose-runtime"
+      ]
+    },
+    "sample": {
+      "status": "not-applicable",
+      "rationale": "The compiled derivedStateSample still demonstrates the same lazy read API. The regression suite supplies the two simultaneous read views."
+    },
+    "reference": {
+      "status": "not-applicable",
+      "rationale": "The artifact, public declarations and reference route are unchanged. Published API pages remain pinned to their release."
+    },
+    "architecture": {
+      "status": "updated",
+      "targets": [
+        "architecture.state-snapshots"
+      ]
+    },
+    "tutorial": {
+      "status": "not-applicable",
+      "rationale": "The state tutorial uses the same calls and requires no changes to obtain the corrected behavior."
+    },
+    "guide": {
+      "status": "not-applicable",
+      "rationale": "The state and snapshot architecture and Runtime manual own these failure and subscription rules."
+    },
+    "migration": {
+      "status": "not-applicable",
+      "rationale": "The repair restores the existing isolation contract without changing caller obligations or default policy."
+    },
+    "redirect": {
+      "status": "not-applicable",
+      "rationale": "No symbol identity, package, owner, or documentation route moves."
+    }
+  }
+}
