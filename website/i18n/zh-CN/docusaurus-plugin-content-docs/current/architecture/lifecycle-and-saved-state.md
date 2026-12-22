@@ -1,6 +1,6 @@
 ---
 translation_source: architecture/lifecycle-and-saved-state.md
-translation_source_hash: d8f86723558b725c4d2663db1c6dc29cda85d8b9d49f22fb0c8c317364dd5fb7
+translation_source_hash: 18bb0149e02894454479d5ca082a146efd5e6a2a62e32fa7975edfca76332466
 translation_status: current
 ---
 
@@ -41,6 +41,10 @@ Activity/Fragment 便利 API。生命周期感知收集与 ViewModel 访问继�
 2. `ON_DESTROY` 释放会话、组合副作用、协程和平台资源。
 3. 对 `DESTROYED` 宿主调用 `setUiContent` 立即失败，不创建半绑定会话。
 4. `LifecycleBoundDisposer` 绑定到已经销毁的 owner 时立即执行释放。
+
+若帧回调关闭自身会话，关闭请求会立即阻止后续激活。最外层帧在返回前会结束当前操作，
+释放最终持有的根节点。所有者需等到此时才能复用容器。重复关闭不会重复释放。参见
+[副作用分发](./effects.md)和 [Android 宿主检查](../modules/viewcompose-host-android/README.md)。
 
 ## 3. 生命周期感知 Flow
 

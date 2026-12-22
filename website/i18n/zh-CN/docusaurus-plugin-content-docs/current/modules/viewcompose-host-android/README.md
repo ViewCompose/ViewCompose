@@ -1,6 +1,6 @@
 ---
 translation_source: modules/viewcompose-host-android/README.md
-translation_source_hash: 3b986423cfd5d708f75a320650c0c0527fef459cd1097c58527a8cf6c9ec0e74
+translation_source_hash: 4150fd163b8fcca303f56f01935dd8e8c60727a048812772610f895ab7f350c0
 translation_status: current
 ---
 
@@ -254,6 +254,17 @@ Android Renderer Target。Property-only Frame 会保持 Mounted Root List 与 Ta
 Target 会直接失败，不会触发整树渲染。当 Lazy Presentation 跨 Renderer 创建的 Host Wrapper
 更换逻辑 Owner 时，Engine 只在同步 Render 期间传递该 Transaction Marker，并在 `finally` 中
 清除；Wrapper 因而不能隐藏 Key 所有的 State Replacement，也不能在失败后保留 Transfer 状态。
+
+## 渲染失败后恢复根视图
+
+在尚未发布的源码中，改变根节点的 `zIndex` 可能会添加或移除装饰宿主。替换视图绑定成功前，
+原宿主仍持有原视图。绑定失败时渲染器只丢弃候选视图，重试时仍可使用已提交的根节点。
+在帧内关闭会话会立即阻止后续激活，回调分发结束后再释放最终持有的根视图。
+
+在 Robolectric 的 API 28 环境中，两个切换方向从 `4e6a565c` 的 0/2 恢复成功提升到
+`612994e3` 的 2/2，增加 100 个百分点，结论为 **改善**（`improved`）。两个宿主不变的对照均在
+修复前后通过。`RootHostRecoveryTest` 检查父级身份、标签、重试、单次释放以及插入后被拒绝的情形。
+今后调整根视图归属时需保留这些检查。本次没有向阴影后端注入故障，也没有测量绘制耗时。
 
 ## 相关文档
 

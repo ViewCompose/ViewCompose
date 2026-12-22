@@ -1,6 +1,6 @@
 ---
 translation_source: architecture/render-failures.md
-translation_source_hash: e1db8c343d64238aeef77ce0c1022a7184a83e7fd92e116c80597f4b9752b7b0
+translation_source_hash: 7cf1264ccb303e6848f4ea3bb4f88cc3619c128640151b350814c8cb4873da37
 translation_status: current
 schema_version: 2
 document_id: architecture.render-failures
@@ -80,6 +80,21 @@ fun renderDiagnosticsEventSample(): RenderDiagnostics {
 
 `RenderFailureOperation` 和 `nodeKey` 可以识别 `AndroidView` 的 factory、update、reset、
 commit 与 release 失败，无需解析异常消息。
+
+### Android 所有权变化时的恢复
+
+当前源码在添加或移除根装饰宿主时会保留原所有者，直到替换绑定成功。若恢复过程本身抛错，
+原操作仍是首要故障。可检查附加异常以确定哪些布局或清理操作被拒绝。之前提交的挂载列表仍然有效，
+但任意原生设置方法仍可能拒绝重放。
+
+结构提交后，直接调用渲染器的观察者即使抛错，结果仍会交付。观察者异常是返回的 `commitFailures`
+的最后一项。所有者仍保留根节点并执行一次提交任务。浮层协调也会在传播错误前尝试每个独立的处理器。
+会话收到终止请求后，会阻止新任务激活，让待完成的清理继续执行。
+
+在 Robolectric API 28 环境中，覆盖这些场景及其对照的同一组 21 个用例从 `4e6a565c` 的 13/21
+提升到 `9d1c513a` 的 21/21，增加 38.1 个百分点，结论为 **改善**（`improved`）。保留故障用例及
+正常对照。[Android 浮层模块](../modules/viewcompose-overlay-android/README.md) 另有真机窗口验证。
+两组测试都不能证明性能或通用 SDK 恢复能力。
 
 ## 可选的有界生产聚合
 

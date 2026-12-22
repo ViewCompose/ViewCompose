@@ -32,12 +32,16 @@
       ]
     },
     "sample": {
-      "status": "not-applicable",
-      "rationale": "The compiled renderIntoSample still mounts and disposes a retained root. The owning tests exercise both directions of a failed host transition."
+      "status": "updated",
+      "targets": [
+        "com.viewcompose.host.android.samples.terminalHostSample"
+      ]
     },
     "reference": {
-      "status": "not-applicable",
-      "rationale": "The artifact, public declarations and reference route are unchanged. Published API pages remain pinned to their release."
+      "status": "updated",
+      "targets": [
+        "reference.host.android-container"
+      ]
     },
     "architecture": {
       "status": "updated",

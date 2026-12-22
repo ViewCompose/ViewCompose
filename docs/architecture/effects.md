@@ -61,6 +61,12 @@ non-retaining key summary. `RenderFailure` supplies the host frame identifier. D
 also warn when one of these callbacks occupies at least one 16 ms frame; release sessions perform
 no timing work.
 
+Session disposal is terminal even when requested by a callback. The running callback can
+finish and outgoing cleanup continues. Pending remember activations are abandoned and later
+side effects, native commits and overlay submissions are skipped. Only the owner calls
+`ComposerLite.requestDisposal()` and then `dispose()` after dispatch unwinds. Application code
+uses the session's `dispose()`. See the [session regression](../modules/viewcompose-ui-foundation/README.md).
+
 ## Choosing an effect
 
 | Need | API | Lifetime |

@@ -76,6 +76,12 @@ Boundary rules:
    bound session.
 4. A `LifecycleBoundDisposer` releases immediately when it is bound to an already destroyed owner.
 
+If a frame callback closes its own session, the request immediately blocks later activation.
+The outer frame finishes the in-flight operation and releases its final mounted roots before
+returning. An owner must wait for that boundary before reusing the container. Repeated close
+is harmless. See [effect dispatch](./effects.md) and the
+[Android host checks](../modules/viewcompose-host-android/README.md).
+
 ## 3. Lifecycle-aware Flow collection
 
 `collectAsStateWithLifecycle` accepts only these active thresholds:

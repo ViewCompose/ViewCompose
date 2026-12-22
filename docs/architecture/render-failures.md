@@ -81,6 +81,23 @@ completed frame report.
 `RenderFailureOperation` and `nodeKey` identify `AndroidView` factory, update, reset, commit, and
 release failures without parsing exception messages.
 
+### Recovery across Android ownership changes
+
+In the current checkout, adding or removing a root decoration host keeps the old owner until
+replacement binding succeeds. If recovery itself throws, the original operation remains primary.
+Inspect suppressed exceptions for rejected layout or cleanup operations. The previous mounted
+list stays authoritative, but arbitrary native setters may still refuse replay.
+
+After structural commit a direct renderer observer cannot interrupt result delivery. Its exception
+is the final entry of the returned `commitFailures`. The owner still retains the roots and dispatches
+the work once. Overlay reconciliation also attempts every independent delegate before propagating
+a failure. A terminal session request stops new activation and allows outstanding cleanup to finish.
+
+On Robolectric API 28, the same 21 checks covering these cases and their controls passed 13/21 at
+`4e6a565c` and 21/21 at `9d1c513a` (+38.1 percentage points, **improved**). Keep the fault cases
+alongside the ordinary controls. [Overlay Android](../modules/viewcompose-overlay-android/README.md)
+records the separate window test. Neither exercise establishes performance or general SDK recovery.
+
 ## Optional bounded production aggregation
 
 Applications that need recurring-failure counts can install `BoundedRenderFailureAggregator` from

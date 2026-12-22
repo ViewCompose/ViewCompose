@@ -1,6 +1,6 @@
 ---
 translation_source: modules/viewcompose-overlay-android/README.md
-translation_source_hash: d08a670ce73ed73136ecefdef1424e2607770ee7b5e97c98e3eb06868d795314
+translation_source_hash: 7e8ae6b98b81385ed5b4716922adfb237326c0b1c67c04b45f270e2ba6629bba
 translation_status: current
 ---
 
@@ -76,6 +76,17 @@ Dialog 与 Popup 内容保留声明时捕获的 Composition Local 快照，因�
 Host Android 仍为自定义 Host 提供 `AndroidOverlayHostDefaults.androidOrNoOp(rootView)`。
 Java `ServiceLoader` 只允许从本产物发现一个中立 Provider：零个时回退 no-op 并记录诊断，多个
 时确定性失败。标准 Activity、Fragment 与 Navigation Root 不通过发现来选择设计行为。
+
+## 当前源码中移除未再声明的窗口
+
+`commit` 和 `clear` 都会尝试所有类型的处理器，再抛出第一个错误，并附上后续不同的异常。
+未再声明的句柄只结束一次所有权，更新失败的句柄仍可重试。参见 `omitOverlayRequestsSample`。
+
+2026-12-22 在小米 6 的 Android 9（API 28）上使用调试版测试包运行 `OverlayWindowTest`。
+测试使用平台对话框和浮窗实现，等两个窗口都挂载后，在对话框关闭完成时注入异常。
+在根会话关闭前，`4ee8fa92` 仅有 1/2 个窗口根视图脱离，`7026fcdb` 连续三次均有 2/2 脱离，
+增加 50 个百分点，结论为 **改善**（`improved`）。集成版本 `9d1c513a` 再次通过。重复提交和关闭后，
+每个浮层仍只释放一次。后续在其他 API 版本保留这项真机检查。平台本身拒绝关闭窗口的情形不在本次范围内。
 
 ## 相关文档
 

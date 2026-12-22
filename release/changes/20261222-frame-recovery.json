@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "summary": "Keep the committed Android frame recoverable, stop activation on terminal disposal and finish independent overlay dismissals.",
+  "changes": [
+    {
+      "artifact": "viewcompose-runtime",
+      "impact": "feature"
+    },
+    {
+      "artifact": "viewcompose-ui-foundation",
+      "impact": "fix"
+    },
+    {
+      "artifact": "viewcompose-host-android",
+      "impact": "fix"
+    },
+    {
+      "artifact": "viewcompose-renderer-android",
+      "impact": "fix"
+    },
+    {
+      "artifact": "viewcompose-overlay-android",
+      "impact": "fix"
+    }
+  ]
+}

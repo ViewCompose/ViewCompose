@@ -251,6 +251,19 @@ The nine new tests bring the total to 635/635. These JDK 21 checks cover branch 
 notification and cleanup. They do not measure Android frame time or memory use. Retain the
 regressions and repeat the checks against the next release candidate.
 
+## Ending callback dispatch in the current checkout
+
+An owner that must close from a callback calls `ComposerLite.requestDisposal()` on the composer
+thread. The current callback and outgoing cleanup finish. Pending activations stay unstarted and
+pending side effects are skipped. The owner must call `dispose()` in a `finally` block after
+dispatch, as in `terminalComposerSample`. Direct reentrant `dispose()` still fails. Ordinary callers
+can continue to dispose directly outside dispatch.
+
+The API 28 session reproduction at `4e6a565c` stopped 0/1 active effects when closing from
+`SideEffect`. At `4ee8fa92` it stops 1/1 (+100 percentage points, **improved**). The JVM
+`ComposerLiteTest` also verifies one active observer forgotten and one pending observer abandoned.
+Retain both tests when changing dispatch. These counts cover synchronous ownership only.
+
 ## Related documentation
 
 - [State and snapshot architecture](../../architecture/state-snapshots.md)
