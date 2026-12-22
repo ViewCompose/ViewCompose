@@ -1701,6 +1701,61 @@ class ViewTreeRenderTransactionTest {
         }
     }
 
+    @Test
+    fun `reconcile failure returns the committed roots and one dispatchable effect`() {
+        val container = FrameLayout(context)
+        val release = IllegalStateException("release")
+        val observer = IllegalStateException("observer")
+        val initial = ViewTreeRenderer.renderInto(
+            container,
+            emptyList(),
+            listOf(androidNode("removed", "initial", onRelease = { throw release })),
+        )
+        var delivered: RenderTreeResult? = null
+        var calls = 0
+        var commits = 0
+        val result = ViewTreeRenderer.renderInto(
+            container,
+            initial.mountedNodes,
+            listOf(androidNode("new", "first", onCommit = { commits++ })),
+            onReconcile = {
+                delivered = it
+                calls++
+                throw observer
+            },
+        )
+        var roots = result.mountedNodes
+        try {
+            assertSame(result, delivered)
+            assertEquals(1, calls)
+            assertEquals(2, result.commitFailures.size)
+            assertSame(release, result.commitFailures.first().cause.cause)
+            assertSame(observer, result.commitFailures.last().cause)
+            assertNull(result.commitFailures.last().operation)
+            assertNull(result.commitFailures.last().nodeKey)
+            assertEquals(0, commits)
+            val dispatch = result.commitEffects.single().commit
+            dispatch()
+            dispatch()
+            assertEquals(1, commits)
+            val view = roots.single().view
+            assertSame(view, container.getChildAt(0))
+            val next = ViewTreeRenderer.renderInto(
+                container,
+                roots,
+                listOf(androidNode("new", "next", onCommit = { commits++ })),
+            )
+            roots = next.mountedNodes
+            assertSame(view, roots.single().view)
+            assertEquals("next", view.tag)
+            assertTrue(next.commitFailures.isEmpty())
+            next.commitEffects.single().commit()
+            assertEquals(2, commits)
+        } finally {
+            ViewTreeRenderer.disposeMounted(container, roots)
+        }
+    }
+
     private fun androidNode(
         key: Any,
         value: String,

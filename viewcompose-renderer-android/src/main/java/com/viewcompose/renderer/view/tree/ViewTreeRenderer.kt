@@ -77,11 +77,12 @@ object ViewTreeRenderer {
      *
      * Preparation failure triggers best-effort restoration. Recovery errors are suppressed on the
      * original exception. After structural commit, [RenderTreeResult.commitEffects] contains
-     * native work that a host must execute once, after its composition commit. Failures already
-     * reported in [RenderTreeResult.commitFailures] do not roll back the visible tree. [onReconcile]
-     * runs last with the committed result and may re-enter application code.
+     * native work for the owner to dispatch once after composition commit. [onReconcile] observes
+     * this same result. Its failure is appended to [RenderTreeResult.commitFailures] before return
+     * without rolling back the tree or dispatching work. Read the final list after this call.
      *
      * @sample com.viewcompose.renderer.samples.renderIntoViewGroupSample
+     * @sample com.viewcompose.renderer.samples.reconcileObserverSample
      * @param container exclusive ViewGroup host for this mounted tree
      * @param previous exact roots returned by the previous successful call, or an empty list initially
      * @param nodes next immutable declarative root snapshot
@@ -204,12 +205,11 @@ object ViewTreeRenderer {
             transaction = transaction,
             warningTag = WARNING_TAG,
         )
-        val committedResult = result.copy(
-            commitEffects = commitEffects,
-            commitFailures = commitFailures,
+        return result.deliverCommittedTree(
+            effects = commitEffects,
+            failures = commitFailures,
+            observer = onReconcile,
         )
-        onReconcile?.invoke(committedResult)
-        return committedResult
     }
 
     /**

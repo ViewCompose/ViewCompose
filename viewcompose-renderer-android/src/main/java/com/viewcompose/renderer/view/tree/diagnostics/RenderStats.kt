@@ -105,9 +105,9 @@ data class NodeTypeBindingStats(
 /**
  * Complete committed result returned by [ViewTreeRenderer.renderInto].
  *
- * Collection properties are immutable snapshots. [mountedNodes] is the ownership token that must
- * be supplied to the next render or disposal call. Commit failures describe isolated post-commit
- * lifecycle errors; they do not imply that the visible tree was rolled back.
+ * Pass [mountedNodes] to the next render or disposal call. The observer sees cleanup failures
+ * first. Collections are final on return, including any observer failure. Dispatch deferred work
+ * from the return value only. A post-commit failure leaves the new tree authoritative.
  *
  * @property mountedNodes committed renderer roots to retain for the next frame
  * @property reconcileResult parent-level insert, reuse, and removal plan that produced the roots
@@ -117,7 +117,7 @@ data class NodeTypeBindingStats(
  * @property tree platform-independent diagnostic tree, empty when diagnostics were disabled
  * @property patches ordered reconciliation records, empty when diagnostics were disabled
  * @property commitEffects native work deferred for the owning composition's commit phase
- * @property commitFailures isolated errors thrown by commit effects or deferred disposal
+ * @property commitFailures cleanup errors followed by any observer failure with null operation and key
  */
 data class RenderTreeResult(
     val mountedNodes: List<MountedNode>,
