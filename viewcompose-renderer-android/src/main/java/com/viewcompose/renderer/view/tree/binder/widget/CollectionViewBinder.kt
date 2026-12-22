@@ -10,6 +10,7 @@ import com.viewcompose.renderer.view.container.LazyGridCellsPx
 import com.viewcompose.renderer.view.lazy.adapter.LazyListAdapter
 import com.viewcompose.renderer.view.lazy.adapter.LazyStickyHeaderDecoration
 import com.viewcompose.renderer.view.lazy.reuse.FrameworkRecyclerViewDefaults
+import com.viewcompose.renderer.view.requireUiEnvironment
 import com.viewcompose.renderer.view.resolvePadding
 import com.viewcompose.renderer.view.roundToPx
 import com.viewcompose.renderer.view.toPx
@@ -175,6 +176,7 @@ internal object CollectionViewBinder {
         spec: NavigationBarSpec,
     ) {
         view.bind(
+            density = view.requireUiEnvironment().density,
             items = spec.items,
             selectedIndex = spec.selectedIndex,
             onItemSelected = spec.onItemSelected,

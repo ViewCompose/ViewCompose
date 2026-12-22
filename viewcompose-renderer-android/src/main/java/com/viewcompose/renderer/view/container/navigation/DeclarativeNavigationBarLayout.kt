@@ -23,7 +23,9 @@ import com.viewcompose.ui.node.UiStateLayerColors
 import com.viewcompose.ui.node.spec.UiFontFamily
 import com.viewcompose.renderer.view.tree.ContentViewBinder
 import com.viewcompose.renderer.view.tree.ModifierSemanticsApplier
-import com.viewcompose.renderer.view.dpToPx
+import com.viewcompose.ui.unit.UiDensity
+import com.viewcompose.ui.unit.dp
+import com.viewcompose.ui.unit.sp
 import com.viewcompose.renderer.view.tree.toColorStateList
 
 /**
@@ -40,6 +42,7 @@ internal class DeclarativeNavigationBarLayout(
     private data class ItemViewRefs(
         val key: Any,
         val root: LinearLayout,
+        val icons: FrameLayout,
         val indicator: View,
         val indicatorDrawable: GradientDrawable,
         val iconView: ImageView,
@@ -59,6 +62,7 @@ internal class DeclarativeNavigationBarLayout(
     private var items: List<NavigationBarItem> = emptyList()
     private var selectedIndex: Int = -1
     private var onItemSelected: ((Int) -> Unit)? = null
+    private lateinit var density: UiDensity
     private var styleInitialized: Boolean = false
     private var containerColorState: Int = Color.TRANSPARENT
     private var selectedIconColorState: Int = Color.TRANSPARENT
@@ -85,6 +89,7 @@ internal class DeclarativeNavigationBarLayout(
     }
 
     fun bind(
+        density: UiDensity,
         items: List<NavigationBarItem>,
         selectedIndex: Int,
         onItemSelected: ((Int) -> Unit)?,
@@ -123,11 +128,14 @@ internal class DeclarativeNavigationBarLayout(
         val stateLayersChanged = !styleInitialized ||
             selectedStateLayerColorsState != selectedStateLayerColors ||
             unselectedStateLayerColorsState != unselectedStateLayerColors
+        val scaleChanged = !styleInitialized || this.density != density
+        this.density = density
         val structureChanged = structureContentChanged || childCount != items.size
         if (structureChanged) {
             reconcileItems(items, unselectedStateLayerColors)
         }
-        val styleChanged = !styleInitialized ||
+        if (scaleChanged || structureChanged) itemRefs.forEach(::updateGeometry)
+        val styleChanged = scaleChanged ||
             selectedIconColorState != selectedIconColor ||
             unselectedIconColorState != unselectedIconColor ||
             selectedLabelColorState != selectedLabelColor ||
@@ -247,7 +255,6 @@ internal class DeclarativeNavigationBarLayout(
             orientation = VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             layoutParams = LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
-            setPadding(0, context.dpToPx(12), 0, context.dpToPx(16))
             isClickable = true
             isFocusable = true
             tag = index
@@ -261,10 +268,7 @@ internal class DeclarativeNavigationBarLayout(
 
         // Icon-layer container stacking the pill indicator, icon, and badge.
         val iconContainer = FrameLayout(context).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                context.dpToPx(INDICATOR_WIDTH),
-                context.dpToPx(INDICATOR_HEIGHT),
-            ).apply {
+            layoutParams = LinearLayout.LayoutParams(0, 0).apply {
                 gravity = Gravity.CENTER_HORIZONTAL
             }
         }
@@ -274,10 +278,7 @@ internal class DeclarativeNavigationBarLayout(
             shape = GradientDrawable.RECTANGLE
         }
         val indicator = View(context).apply {
-            layoutParams = FrameLayout.LayoutParams(
-                context.dpToPx(INDICATOR_WIDTH),
-                context.dpToPx(INDICATOR_HEIGHT),
-            ).apply {
+            layoutParams = FrameLayout.LayoutParams(0, 0).apply {
                 gravity = Gravity.CENTER
             }
             background = indicatorDrawable
@@ -286,10 +287,7 @@ internal class DeclarativeNavigationBarLayout(
 
         // Navigation icon updated incrementally only when its resource or tint changes.
         val iconView = ImageView(context).apply {
-            layoutParams = FrameLayout.LayoutParams(
-                context.dpToPx(ICON_SIZE_DEFAULT),
-                context.dpToPx(ICON_SIZE_DEFAULT),
-            ).apply {
+            layoutParams = FrameLayout.LayoutParams(0, 0).apply {
                 gravity = Gravity.CENTER
             }
             scaleType = ImageView.ScaleType.FIT_CENTER
@@ -305,7 +303,6 @@ internal class DeclarativeNavigationBarLayout(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
             ).apply {
                 gravity = Gravity.TOP or Gravity.END
-                marginStart = context.dpToPx(INDICATOR_WIDTH / 2)
             }
             gravity = Gravity.CENTER
             setTypeface(typeface, Typeface.BOLD)
@@ -323,7 +320,6 @@ internal class DeclarativeNavigationBarLayout(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
             ).apply {
                 gravity = Gravity.CENTER_HORIZONTAL
-                topMargin = context.dpToPx(4)
             }
             this.gravity = Gravity.CENTER
             text = item.label
@@ -334,6 +330,7 @@ internal class DeclarativeNavigationBarLayout(
         return ItemViewRefs(
             key = item.key,
             root = itemLayout,
+            icons = iconContainer,
             indicator = indicator,
             indicatorDrawable = indicatorDrawable,
             iconView = iconView,
@@ -343,6 +340,29 @@ internal class DeclarativeNavigationBarLayout(
             iconResId = item.icon.resId,
             stateLayerColors = stateLayerColors,
         )
+    }
+
+    // Keyed item views survive density changes, including a font-scale-only change.
+    private fun updateGeometry(refs: ItemViewRefs) {
+        refs.root.setPadding(0, density.roundToPx(12.dp), 0, density.roundToPx(16.dp))
+        val width = density.roundToPx(INDICATOR_WIDTH.dp)
+        val height = density.roundToPx(INDICATOR_HEIGHT.dp)
+        refs.icons.layoutParams = refs.icons.layoutParams.apply {
+            this.width = width
+            this.height = height
+        }
+        refs.indicator.layoutParams = refs.indicator.layoutParams.apply {
+            this.width = width
+            this.height = height
+        }
+        refs.indicatorDrawable.cornerRadius = density.toPx(INDICATOR_CORNER_RADIUS.dp)
+        refs.badgeView.layoutParams = (refs.badgeView.layoutParams as FrameLayout.LayoutParams).apply {
+            marginStart = density.roundToPx((INDICATOR_WIDTH / 2).dp)
+        }
+        refs.labelView.layoutParams = (refs.labelView.layoutParams as LayoutParams).apply {
+            topMargin = density.roundToPx(4.dp)
+        }
+        refs.badgeInitialized = false
     }
 
     private fun updateChildren(
@@ -489,7 +509,6 @@ internal class DeclarativeNavigationBarLayout(
         if (refs.indicatorColor != indicatorColor) {
             refs.indicatorColor = indicatorColor
             refs.indicatorDrawable.setColor(indicatorColor)
-            refs.indicatorDrawable.cornerRadius = context.dpToPx(INDICATOR_CORNER_RADIUS).toFloat()
         }
 
         refs.iconView.apply {
@@ -540,7 +559,7 @@ internal class DeclarativeNavigationBarLayout(
                     text = ""
                     minWidth = 0
                     setPadding(0, 0, 0, 0)
-                    val dotSize = context.dpToPx(DOT_BADGE_SIZE)
+                    val dotSize = density.roundToPx(DOT_BADGE_SIZE.dp)
                     val currentParams = layoutParams as FrameLayout.LayoutParams
                     if (currentParams.width != dotSize || currentParams.height != dotSize) {
                         layoutParams = currentParams.apply {
@@ -556,9 +575,9 @@ internal class DeclarativeNavigationBarLayout(
                     visibility = View.VISIBLE
                     text = if (badgeCount > 99) "99+" else badgeCount.toString()
                     setTextColor(badgeTextColor)
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, BADGE_TEXT_SIZE_SP)
-                    val badgeHeight = context.dpToPx(BADGE_HEIGHT)
-                    val hPad = context.dpToPx(BADGE_HORIZONTAL_PADDING)
+                    setTextSize(TypedValue.COMPLEX_UNIT_PX, density.toPx(BADGE_TEXT_SIZE_SP.sp))
+                    val badgeHeight = density.roundToPx(BADGE_HEIGHT.dp)
+                    val hPad = density.roundToPx(BADGE_HORIZONTAL_PADDING.dp)
                     setPadding(hPad, 0, hPad, 0)
                     val currentParams = layoutParams as FrameLayout.LayoutParams
                     if (currentParams.width != ViewGroup.LayoutParams.WRAP_CONTENT || currentParams.height != badgeHeight) {
@@ -628,7 +647,6 @@ internal class DeclarativeNavigationBarLayout(
         private const val INDICATOR_WIDTH = 64
         private const val INDICATOR_HEIGHT = 32
         private const val INDICATOR_CORNER_RADIUS = 16
-        private const val ICON_SIZE_DEFAULT = 24
         private const val DOT_BADGE_SIZE = 6
         private const val BADGE_HEIGHT = 16
         private const val BADGE_HORIZONTAL_PADDING = 4
