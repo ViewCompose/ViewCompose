@@ -1,5 +1,6 @@
 package com.viewcompose.runtime.state
 
+import com.viewcompose.runtime.SnapshotDerivedReads
 import com.viewcompose.runtime.SnapshotRuntime
 import com.viewcompose.runtime.State
 import com.viewcompose.runtime.observation.ObservableState
@@ -25,7 +26,8 @@ internal class DerivedStateImpl<T>(
             // A read-only composition at the current version shares the live computation.
             // Older pins and snapshots with pending writes must never replace its dependencies.
             if (snapshot != null && snapshot.tokenId != globalId) {
-                return snapshot.derivedRead(this).read(snapshot.tokenId, block)
+                val reads = snapshot.derivedReads ?: SnapshotDerivedReads().also { snapshot.derivedReads = it }
+                return reads.cacheFor(this).read(snapshot.tokenId, block)
             }
             return live.read(globalId, block)
         }

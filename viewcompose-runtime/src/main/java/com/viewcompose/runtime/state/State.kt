@@ -73,9 +73,8 @@ fun <T> mutableStateOf(
  *
  * The first [State.value] read evaluates [block] and caches its result for the current snapshot read
  * view, including the identity and local writes of a mutable snapshot. Reading an older view or
- * a pending write cannot replace the dependencies of a live composition. Dependency invalidation
- * marks the derived state dirty and invalidates its observers; the
- * next read recomputes the value. Equal derived results are not suppressed. The returned state is
+ * a pending write cannot replace live dependencies. Invalidation notifies observers and marks
+ * the value dirty for the next read. Equal results are not suppressed. The returned state is
  * intended for thread-confined composition use and does not synchronize concurrent reads.
  * Upstream subscriptions exist only while the derived state has consumers. Disposing the last
  * consumer releases them; independent reads remain cached within a stable snapshot view and

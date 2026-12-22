@@ -324,7 +324,7 @@ internal object SnapshotRuntime {
         value: Any?,
     ) {
         snapshot.localWriteVersion += 1
-        snapshot.clearDerivedReads()
+        snapshot.derivedReads = null
         snapshot.writes[state] = SnapshotPendingValue(
             value,
             (snapshot.tokenId.toLong() shl 32) or (snapshot.localWriteVersion.toLong() and 0xFFFFFFFFL),

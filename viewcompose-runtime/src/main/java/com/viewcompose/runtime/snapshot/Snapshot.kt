@@ -1,9 +1,7 @@
 package com.viewcompose.runtime
 
-import com.viewcompose.runtime.state.DerivedStateCache
-import com.viewcompose.runtime.state.DerivedStateImpl
-import com.viewcompose.runtime.state.SnapshotStateObject
 import java.util.concurrent.atomic.AtomicBoolean
+import com.viewcompose.runtime.state.SnapshotStateObject
 
 /** A buffered value and the identity of the write that produced it, including explicit nulls. */
 internal data class SnapshotPendingValue(val value: Any?, val version: Long)
@@ -53,20 +51,7 @@ open class Snapshot internal constructor(
     internal var inheritedValues: Map<SnapshotStateObject, SnapshotPendingValue> = emptyMap(),
 ) : AutoCloseable {
     private val disposed = AtomicBoolean(false)
-    private var derivedReads: MutableMap<DerivedStateImpl<*>, DerivedStateCache<*>>? = null
-
-    // A pinned or mutable reader owns its cache only for this exact view. An observation
-    // that outlives the view owns its subscription independently until it is disposed.
-    internal fun <T> derivedRead(state: DerivedStateImpl<T>): DerivedStateCache<T> {
-        val reads = derivedReads ?: mutableMapOf<DerivedStateImpl<*>, DerivedStateCache<*>>()
-            .also { derivedReads = it }
-        @Suppress("UNCHECKED_CAST")
-        return reads.getOrPut(state) { DerivedStateCache<T>() } as DerivedStateCache<T>
-    }
-
-    internal fun clearDerivedReads() {
-        derivedReads = null
-    }
+    internal var derivedReads: SnapshotDerivedReads? = null
 
     /**
      * Runs [block] with this snapshot as the current read context on the calling thread.
@@ -80,10 +65,7 @@ open class Snapshot internal constructor(
      * @return the value returned by [block]
      * @throws IllegalStateException if this snapshot has already been disposed
      */
-    fun <R> enter(block: () -> R): R {
-        ensureActive()
-        return SnapshotRuntime.enterSnapshot(this, block)
-    }
+    fun <R> enter(block: () -> R): R = SnapshotRuntime.enterSnapshot(this, block)
 
     /** Releases this snapshot when used through [AutoCloseable]. */
     override fun close() {
@@ -97,7 +79,7 @@ open class Snapshot internal constructor(
      */
     open fun dispose() {
         if (disposed.compareAndSet(false, true)) {
-            clearDerivedReads()
+            derivedReads = null
             inheritedValues = emptyMap()
             SnapshotRuntime.disposeSnapshot(readId)
         }

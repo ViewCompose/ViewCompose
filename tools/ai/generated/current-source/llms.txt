@@ -5,7 +5,7 @@
 ## Version and source
 
 - Lane: current-source
-- Source revision: e081b2277e5e924d5ad0df5ce5c792de8abee0af
+- Source revision: 048b63af03ca51d8f44a042fc7b26d9bae85ed01
 - Capability fingerprint: 2cbabcbd18d825fb03d2c42d32f61fff6f19925e1f95a0343a4421f67f6a85cb
 - Entries: 540
 - Capabilities: 85
