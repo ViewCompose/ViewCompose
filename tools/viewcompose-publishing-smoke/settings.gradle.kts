@@ -8,6 +8,13 @@ pluginManagement {
 
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    versionCatalogs {
+        create("libs") {
+            from(files("../../gradle/libs.versions.toml"))
+            // Only the isolated negative control overrides the producer's compiler version.
+            providers.gradleProperty("smokeKotlinVersion").orNull?.let { version("kotlin", it) }
+        }
+    }
     repositories {
         maven {
             name = "viewComposeLocal"

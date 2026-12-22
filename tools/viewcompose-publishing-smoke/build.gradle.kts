@@ -2,8 +2,8 @@ import java.util.Properties
 
 plugins {
     id("com.android.library") version "8.13.2" apply false
-    kotlin("android") version "2.0.21" apply false
-    kotlin("jvm") version "2.0.21" apply false
+    alias(libs.plugins.kotlin.android) apply false
+    alias(libs.plugins.kotlin.jvm) apply false
 }
 
 val publishingPropertiesFile = rootProject.file("../../gradle/viewcompose-publishing.properties")

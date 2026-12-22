@@ -445,11 +445,22 @@ stable-version signatures, and feature-to-core dependencies:
 ./gradlew verifyViewComposeLocalRepository
 ```
 
-Build four isolated consumers that know nothing about project modules—a neutral Android host, a
-named Material Android host, an Android feature consumer, and a pure JVM core consumer:
+Build six isolated consumers against the local Maven repository. The JVM core consumer and
+the Android neutral host, Material host, One UI overlay, engine and feature fixtures use the
+Kotlin plugins from the producer's version catalog. The Android fixtures retain AGP 8.13.2.
 
 ```bash
 ./gradlew verifyViewComposePublishedConsumption
+```
+
+On 2026-12-22, switching both plugins from Kotlin 2.0.21 to 2.2.10 raised successful clean
+compiles from 0/11 to 11/11 (+100 percentage points, **improved**). All six fixtures assembled.
+After local publication, run the negative control below. It must fail with metadata 2.2.0
+where the old compiler expects 2.0.0. Repeat both checks when changing the compiler.
+These checks cover local artifacts only. They establish no minimum supported consumer version.
+
+```bash
+./gradlew -p tools/viewcompose-publishing-smoke -PsmokeKotlinVersion=2.0.21 :core-consumer:compileKotlin --rerun-tasks
 ```
 
 `qaQuick` publishes the complete current artifact set to the generated local repository so stable

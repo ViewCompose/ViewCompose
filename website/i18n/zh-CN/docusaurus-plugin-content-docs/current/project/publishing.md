@@ -19,7 +19,7 @@ validation:
   - cd tools/viewcompose-studio-plugin && ./gradlew prepareMarketplaceRelease
 lifecycle: 产物身份、发布规划、依赖暴露、签名、远端发布、来源或 Marketplace 操作发生变化时同步更新。
 translation_source: project/publishing.md
-translation_source_hash: b3a8f944a55f4e6ab1d12ea7bcc6460177563bdfaa0dbcdd0e0c756f3e6db914
+translation_source_hash: 39f8726bf56e7e99e2fc16db5fe5d43fdeb28ea20bd9b4276b38eaa706ae0419
 translation_status: current
 ---
 
@@ -378,11 +378,22 @@ Host DSL 必需的 ViewCompose 基础模块。
 ./gradlew verifyViewComposePublishedConsumption
 ```
 
-这些命令分别发布并验证独立集合、检查已有 repository、验证主制品/sources/docs/POM/checksum/
-stable signature/feature-to-core dependency，以及构建最小 Android Host、Android Feature 与纯
-JVM Core 三个 Consumer。`qaQuick` 会先把完整的当前制品集合发布到生成的本地 repository，从而在
-合并前覆盖 stable 签名和 Maven metadata。Counter preview sample 刻意消费公开的
-`viewcompose-android` 坐标而非 project dependency，因此 `qaPreview` 也会先执行同一本地发布。
+这些命令分别发布并验证独立集合、检查已有仓库、验证主制品及其源码、文档、依赖、校验和与签名，
+最后用本地 Maven 仓库构建六个隔离的消费示例。纯 JVM 核心、Android 中立宿主、Material 宿主、
+One UI 覆盖层、引擎和功能模块均使用生产方版本目录中的 Kotlin 插件。Android 示例保留 AGP 8.13.2。
+
+2026-12-22 将两个插件从 Kotlin 2.0.21 切换到 2.2.10 后，清理后编译的成功数从 0/11 提高到
+11/11（提高 100 个百分点，**改善**），六个示例全部组装成功。本地发布后运行以下反例，
+旧编译器必须因期望元数据版本 2.0.0 而拒绝 2.2.0。更换编译器时应重复正反两项检查。
+这些检查仅覆盖本地制品，无法据此推断消费方的最低支持版本。
+
+```bash
+./gradlew -p tools/viewcompose-publishing-smoke -PsmokeKotlinVersion=2.0.21 :core-consumer:compileKotlin --rerun-tasks
+```
+
+`qaQuick` 会先把完整的当前制品集合发布到生成的本地仓库，从而在合并前覆盖稳定版签名和
+Maven 元数据。计数器预览示例直接依赖公开的 `viewcompose-material3-android` 坐标，
+因此 `qaPreview` 也会先执行同一本地发布。
 Repository 检查与隔离 Consumer 构建仍是显式的深层门禁；两个 QA 门禁都不会执行 Maven Central
 上传。
 
