@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
 import {readdir, readFile} from 'node:fs/promises';
 import {dirname, resolve} from 'node:path';
 import test from 'node:test';
@@ -198,9 +199,27 @@ test('required contexts remain always-reported facades around classified child w
     assert.match(facade, /if: always\(\)/u);
     assert.match(facade, /- classify/u);
     assert.match(facade, new RegExp(`- ${child}`, 'u'));
-    assert.match(facade, /if \[\[ "\$PLAN_RESULT" != "success" \]\]/u);
-    assert.match(facade, /"\$SELECTED" == "true" && "\$WORK_RESULT" != "success"/u);
-    assert.match(facade, /"\$SELECTED" != "true" && "\$WORK_RESULT" != "skipped"/u);
+    const script = facade.match(/\n        run: \|\n((?:          [^\n]*\n?)+)/u)?.[1];
+    assert.ok(script, `Missing report script for ${name}`);
+    for (const plan of ['success', 'failure', 'cancelled']) {
+      for (const selected of ['true', 'false', '', 'invalid']) {
+        for (const work of ['success', 'failure', 'skipped', 'cancelled']) {
+          const expected = plan === 'success' && (
+            (selected === 'true' && work === 'success') ||
+            (selected === 'false' && work === 'skipped')
+          );
+          const result = spawnSync('bash', ['-e', '-c', script], {
+            env: {PLAN_RESULT: plan, SELECTED: selected, WORK_RESULT: work},
+            encoding: 'utf8',
+          });
+          assert.ifError(result.error);
+          assert.equal(
+            result.status, expected ? 0 : 1,
+            `${name} plan=${plan} selected="${selected}" work=${work}: ${result.stderr}`,
+          );
+        }
+      }
+    }
   }
 });
 

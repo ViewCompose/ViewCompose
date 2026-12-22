@@ -154,6 +154,13 @@ trigger for every pull request, so path filtering cannot leave a required contex
 `main` or manual run selects complete verification; documentation deployment remains possible only
 after the complete documentation child and its facade both succeed.
 
+An empty or malformed selection fails even if the child was skipped. The workflow wiring test
+runs each of the three report scripts with three planning outcomes, four selection values and
+four child outcomes. On 2026-12-22, matching outcomes increased from 138/144 to 144/144
+(+4.17 percentage points, **improved**). All 72 explicit boolean cases stayed correct. The
+local replay checks script behavior only. Confirm the required contexts and their child jobs
+on the pull request.
+
 The selected documentation child plans a generator fingerprint and a complete immutable-history
 fingerprint before restoring generated API candidates. Pull requests never save this cache; a
 successful `main` child is its only writer. A restored key is only a hint: per-source-revision

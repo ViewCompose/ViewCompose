@@ -208,15 +208,13 @@ jobs:
             echo "Impact planning failed with result: $PLAN_RESULT" >&2
             exit 1
           fi
-          if [[ "$SELECTED" == "true" && "$WORK_RESULT" != "success" ]]; then
-            echo "Selected qaQuick work ended with result: $WORK_RESULT" >&2
+          if [[ "$SELECTED" == "true" && "$WORK_RESULT" == "success" ]] ||
+             [[ "$SELECTED" == "false" && "$WORK_RESULT" == "skipped" ]]; then
+            echo "qaQuick selection=$SELECTED result=$WORK_RESULT"
+          else
+            echo "Unexpected qaQuick selection='$SELECTED' result='$WORK_RESULT'" >&2
             exit 1
           fi
-          if [[ "$SELECTED" != "true" && "$WORK_RESULT" != "skipped" ]]; then
-            echo "Unselected qaQuick work unexpectedly ended with result: $WORK_RESULT" >&2
-            exit 1
-          fi
-          echo "qaQuick selection=$SELECTED result=$WORK_RESULT"
 
   qaPreviewWork:
     name: qaPreview work
@@ -315,12 +313,10 @@ jobs:
             echo "Impact planning failed with result: $PLAN_RESULT" >&2
             exit 1
           fi
-          if [[ "$SELECTED" == "true" && "$WORK_RESULT" != "success" ]]; then
-            echo "Selected qaPreview work ended with result: $WORK_RESULT" >&2
+          if [[ "$SELECTED" == "true" && "$WORK_RESULT" == "success" ]] ||
+             [[ "$SELECTED" == "false" && "$WORK_RESULT" == "skipped" ]]; then
+            echo "qaPreview selection=$SELECTED result=$WORK_RESULT"
+          else
+            echo "Unexpected qaPreview selection='$SELECTED' result='$WORK_RESULT'" >&2
             exit 1
           fi
-          if [[ "$SELECTED" != "true" && "$WORK_RESULT" != "skipped" ]]; then
-            echo "Unselected qaPreview work unexpectedly ended with result: $WORK_RESULT" >&2
-            exit 1
-          fi
-          echo "qaPreview selection=$SELECTED result=$WORK_RESULT"
