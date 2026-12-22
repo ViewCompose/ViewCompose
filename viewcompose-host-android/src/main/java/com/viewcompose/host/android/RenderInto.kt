@@ -51,12 +51,10 @@ class RenderSession internal constructor(
         delegate.setRenderingActive(active)
     }
 
-    /** Ends the session immediately. In-frame calls release the tree as the frame unwinds.
+    /** Ends the session now and releases the tree when any active frame unwinds.
      * @sample com.viewcompose.host.android.samples.terminalHostSample
      */
-    fun dispose() {
-        delegate.dispose()
-    }
+    fun dispose() = delegate.dispose()
 }
 
 /**
@@ -65,13 +63,15 @@ class RenderSession internal constructor(
  * The Android render platform is installed on demand and the first frame is rendered synchronously
  * before this function returns. This low-level entry does not provide lifecycle, ViewModel, saved
  * state, environment, theme, or frame-clock locals; custom hosts must provide and dispose those
- * services, or use an Activity/Fragment `setUiContent` integration. A failed change of root
- * decoration preserves the previous roots for retry.
+ * services themselves, or use an Activity/Fragment `setUiContent` integration.
  *
- * Optional debugging tools can inspect tracked mounted nodes on demand. Eligible Host, navigation
- * and pager sessions can supply bounded source candidates to an app-private device locator report.
- * It shares the trace identity and role of [diagnostics], follows [RenderSession.setRenderingActive]
- * and [RenderSession.dispose], and is absent in ordinary rendering.
+ * When optional inspection tooling is installed in a debuggable application, tracked sessions can
+ * answer request-driven mounted-node inspection while eligible Host, navigation-destination, and
+ * pager-page sessions may also contribute bounded source candidates to an app-private device
+ * locator report. The report uses the same process-local trace identity and role as [diagnostics],
+ * follows [RenderSession.setRenderingActive] and [RenderSession.dispose], and is not created by
+ * ordinary rendering.
+ *
  * @sample com.viewcompose.host.android.samples.renderIntoSample
  * @sample com.viewcompose.host.android.samples.renderActivationBoundarySample
  * @param container Android parent that owns all Views mounted by the returned session

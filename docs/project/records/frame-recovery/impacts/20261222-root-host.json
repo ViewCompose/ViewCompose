@@ -4,7 +4,7 @@
   "change": "changed",
   "breaking": false,
   "artifact": "viewcompose-host-android",
-  "symbol_id": "com.viewcompose.host.android.renderInto",
+  "symbol_id": "com.viewcompose.host.android.runtime.AndroidCoreRenderEngine.renderInto",
   "capability_id": "host.android-container",
   "q_level": "Q3",
   "contract_fields": [
@@ -21,7 +21,6 @@
     "kdoc": {
       "status": "updated",
       "targets": [
-        "com.viewcompose.host.android.renderInto",
         "com.viewcompose.host.android.runtime.AndroidCoreRenderEngine.renderInto"
       ]
     },
@@ -32,16 +31,12 @@
       ]
     },
     "sample": {
-      "status": "updated",
-      "targets": [
-        "com.viewcompose.host.android.samples.terminalHostSample"
-      ]
+      "status": "not-applicable",
+      "rationale": "The existing renderIntoSample demonstrates the same owner and retry input. RootHostRecoveryTest injects the platform faults."
     },
     "reference": {
-      "status": "updated",
-      "targets": [
-        "reference.host.android-container"
-      ]
+      "status": "not-applicable",
+      "rationale": "The implementation preserves the published host signatures and reference route. The current checkout describes the stronger transaction boundary in engine KDoc."
     },
     "architecture": {
       "status": "updated",

@@ -32,9 +32,8 @@ fun LaunchedEffect(
  * Launches composition-owned suspending work after a successful commit.
  *
  * [key1] and positional DSL structure define identity. A changed key requests cancellation of the
- * old job before launching its replacement. Leaving composition or disposing the render session
- * also cancels the job. An aborted candidate does not launch or cancel work.
- * Session disposal during dispatch prevents pending launches from starting.
+ * old job before launching its replacement. Leaving composition cancels the job. Session disposal
+ * also skips pending launches. An aborted candidate does not launch or cancel work.
  *
  * The job inherits the render session coroutine context and exception route. Cancellation is a
  * request: arbitrary non-cancellable cleanup may finish asynchronously after replacement launch.
