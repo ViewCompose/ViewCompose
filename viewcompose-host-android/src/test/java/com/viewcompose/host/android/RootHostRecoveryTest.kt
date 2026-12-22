@@ -4,6 +4,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import com.viewcompose.renderer.decoration.ViewDecorationHostLayout
+import com.viewcompose.ui.foundation.RenderFailureOperation
 import com.viewcompose.ui.foundation.RenderFailureRecovery
 import com.viewcompose.ui.foundation.RenderFrameStatus
 import com.viewcompose.ui.modifier.Modifier
@@ -30,6 +31,60 @@ class RootHostRecoveryTest {
     @Test
     fun `rejected decoration host attachment rolls back even after insertion`() =
         exercise(false, rejectAttachment = true)
+
+    @Test
+    fun `a rejected layout write preserves the update failure and restored frame report`() {
+        val root = FrameLayout(RuntimeEnvironment.getApplication())
+        val layoutError = IllegalStateException("layout")
+        val updateError = IllegalStateException("binding")
+        val retained = object : View(root.context) {
+            var reject = false
+            override fun setLayoutParams(params: ViewGroup.LayoutParams?) {
+                if (reject) {
+                    reject = false
+                    throw layoutError
+                }
+                super.setLayoutParams(params)
+            }
+        }
+        var next = "old"
+        val session = renderInto(root) {
+            val label = next
+            AndroidView(
+                key = "item",
+                factory = { retained },
+                update = {
+                    it.tag = label
+                    if (label == "fail") {
+                        retained.reject = true
+                        throw updateError
+                    }
+                },
+            )
+        }
+        try {
+            val layout = retained.layoutParams
+            next = "fail"
+            session.render()
+            val report = checkNotNull(session.lastFrameReport)
+            assertEquals(RenderFrameStatus.RolledBack, report.status)
+            val failure = report.failures.single()
+            assertEquals(RenderFailureOperation.AndroidViewUpdate, failure.operation)
+            assertEquals("item", failure.nodeKey)
+            assertSame(updateError, failure.cause.cause)
+            assertSame(layoutError, failure.cause.suppressed.single())
+            assertEquals(RenderFailureRecovery.PreviousFrameRestored, failure.recovery)
+            assertSame(retained, root.getChildAt(0))
+            assertSame(layout, retained.layoutParams)
+            assertEquals("old", retained.tag)
+            next = "retry"
+            session.render()
+            assertEquals(RenderFrameStatus.Committed, session.lastFrameReport?.status)
+            assertEquals("retry", retained.tag)
+        } finally {
+            session.dispose()
+        }
+    }
 
     private fun exercise(initiallyDecorated: Boolean, rejectAttachment: Boolean = false) {
         var fail = false

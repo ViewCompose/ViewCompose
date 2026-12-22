@@ -11,6 +11,7 @@ import com.viewcompose.ui.unit.dp
 
 import android.content.Context
 import android.view.View
+import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.core.graphics.Insets
@@ -1634,6 +1635,70 @@ class ViewTreeRenderTransactionTest {
         assertSame(previousFailing, failingMounted.vnode)
         assertEquals("stable", (textMounted.view as TextView).text.toString())
         assertEquals("old", failingMounted.view.tag)
+    }
+
+    @Test
+    fun `rollback isolates layout and release failures while retaining original operation and roots`() {
+        val container = FrameLayout(context)
+        val layoutError = IllegalStateException("layout")
+        val bindingError = IllegalStateException("binding")
+        val released = mutableListOf<String>()
+        val view = object : View(context) {
+            var rejectLayout = false
+            override fun setLayoutParams(params: ViewGroup.LayoutParams?) {
+                if (rejectLayout) {
+                    rejectLayout = false
+                    throw layoutError
+                }
+                super.setLayoutParams(params)
+            }
+        }
+        fun retained(fail: Boolean) = VNode(
+            type = NodeType.AndroidView,
+            key = "retained",
+            spec = AndroidViewNodeProps(
+                factory = { _, _ -> view },
+                update = { _, _ ->
+                    view.tag = if (fail) "changed" else "original"
+                    if (fail) {
+                        view.rejectLayout = true
+                        throw bindingError
+                    }
+                },
+            ),
+        )
+        val roots = ViewTreeRenderer.renderInto(container, emptyList(), listOf(retained(false))).mountedNodes
+        val originalLayout = view.layoutParams
+        try {
+            val error = runCatching {
+                ViewTreeRenderer.renderInto(
+                    container,
+                    roots,
+                    listOf(
+                        androidNode("first", "first", onRelease = { released += "first" }),
+                        androidNode("second", "second", onRelease = {
+                            released += "second"
+                            error("release")
+                        }),
+                        retained(true),
+                    ),
+                )
+            }.exceptionOrNull()
+            assertAndroidViewUpdateFailure(error)
+            assertSame(bindingError, checkNotNull(error).cause)
+            assertSame(layoutError, error.suppressed.first())
+            assertEquals("release", error.suppressed.last().cause?.message)
+            assertEquals(listOf("second", "first"), released)
+            assertEquals(1, container.childCount)
+            assertSame(view, container.getChildAt(0))
+            assertSame(originalLayout, view.layoutParams)
+            assertEquals("original", view.tag)
+            val retry = ViewTreeRenderer.renderInto(container, roots, listOf(androidNode("retained", "retry")))
+            assertSame(view, retry.mountedNodes.single().view)
+            assertEquals("retry", view.tag)
+        } finally {
+            ViewTreeRenderer.disposeMounted(container, roots)
+        }
     }
 
     private fun androidNode(

@@ -1,0 +1,69 @@
+{
+  "schema_version": 2,
+  "impact_id": "impact.frame-recovery-tree",
+  "change": "changed",
+  "breaking": false,
+  "artifact": "viewcompose-renderer-android",
+  "symbol_id": "com.viewcompose.renderer.view.tree.ViewTreeRenderer.renderInto",
+  "capability_id": "renderer.tree-transactions",
+  "q_level": "Q3",
+  "contract_fields": [
+    "behavior",
+    "state",
+    "lifecycle",
+    "concurrency",
+    "callbacks",
+    "failure",
+    "performance",
+    "compatibility"
+  ],
+  "documentation": {
+    "kdoc": {
+      "status": "updated",
+      "targets": [
+        "com.viewcompose.renderer.view.tree.ViewTreeRenderer.renderInto",
+        "com.viewcompose.renderer.view.tree.ViewTreeRenderer.renderIntoWithTiming",
+        "com.viewcompose.renderer.view.tree.ViewTreeRenderer.patchObservedProperties",
+        "com.viewcompose.renderer.view.tree.RenderTreeResult"
+      ]
+    },
+    "module": {
+      "status": "updated",
+      "targets": [
+        "module.viewcompose-renderer-android"
+      ]
+    },
+    "sample": {
+      "status": "updated",
+      "targets": [
+        "com.viewcompose.renderer.samples.reconcileObserverSample"
+      ]
+    },
+    "reference": {
+      "status": "not-applicable",
+      "rationale": "The artifact, public declarations and reference route are unchanged. Published API pages remain pinned to their release."
+    },
+    "architecture": {
+      "status": "updated",
+      "targets": [
+        "architecture.render-failures"
+      ]
+    },
+    "tutorial": {
+      "status": "not-applicable",
+      "rationale": "The normal render and disposal sequence used by tutorials is unchanged. Fault injection is covered in the owning tests."
+    },
+    "guide": {
+      "status": "not-applicable",
+      "rationale": "The module manual and architecture describe the failure boundary. Host installation, dependencies and configuration remain unchanged."
+    },
+    "migration": {
+      "status": "not-applicable",
+      "rationale": "The correction preserves signatures and existing ownership obligations. No source or configuration migration is required."
+    },
+    "redirect": {
+      "status": "not-applicable",
+      "rationale": "No symbol identity, package, owner, or documentation route moves."
+    }
+  }
+}

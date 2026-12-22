@@ -75,8 +75,8 @@ object ViewTreeRenderer {
     /**
      * Reconciles [nodes] into [container] and commits one new mounted-tree snapshot.
      *
-     * View structure changes enter a transaction first. A preparation failure restores the previous
-     * structure and is rethrown. After structural commit, [RenderTreeResult.commitEffects] contains
+     * Preparation failure triggers best-effort restoration. Recovery errors are suppressed on the
+     * original exception. After structural commit, [RenderTreeResult.commitEffects] contains
      * native work that a host must execute once, after its composition commit. Failures already
      * reported in [RenderTreeResult.commitFailures] do not roll back the visible tree. [onReconcile]
      * runs last with the committed result and may re-enter application code.
@@ -217,8 +217,8 @@ object ViewTreeRenderer {
      *
      * Every [ViewTreeObservedPropertyPatch.next] node must differ from its committed
      * [ViewTreeObservedPropertyPatch.previous] node only by a same-concrete-type `NodeSpec`.
-     * Validation and native binding share the normal renderer rollback transaction, so one failure
-     * restores the whole batch.
+     * On failure every target is restored independently. Secondary rollback errors are suppressed
+     * on the original exception, including failures in application-defined View setters.
      *
      * This is a Q3 host-integration API.
      *
