@@ -116,7 +116,12 @@ class AndroidOverlayHost(
      * Reconciles [requests] as the complete desired overlay set owned by [sessionId].
      *
      * Type-specific delegates ignore requests outside their capability. Repeating an unchanged
-     * request is idempotent; omitting a previous key dismisses or clears only that session's entry.
+     * request is idempotent. Omitting a previous key dismisses only that session's entry.
+     * Every delegate is attempted even when another type fails. Failed updates can be retried.
+     * A forgotten handle is never dismissed twice.
+     *
+     * @sample com.viewcompose.overlay.android.samples.omitOverlayRequestsSample
+     * @throws Throwable the first delegate failure with later distinct failures suppressed
      *
      * @param sessionId render-session owner whose entries are being replaced
      * @param requests complete desired request snapshot for that session
@@ -164,14 +169,18 @@ internal class CompositeOverlayHost(
         sessionId: OverlaySessionId,
         requests: List<OverlayRequest>,
     ) {
-        delegates.forEach { host -> host.commit(sessionId, requests) }
+        forEachDelegate { it.commit(sessionId, requests) }
     }
 
     override fun clear(sessionId: OverlaySessionId) {
+        forEachDelegate { it.clear(sessionId) }
+    }
+
+    private inline fun forEachDelegate(action: (OverlayHost) -> Unit) {
         var failure: Throwable? = null
         delegates.forEach { host ->
             try {
-                host.clear(sessionId)
+                action(host)
             } catch (error: Throwable) {
                 val first = failure
                 if (first == null) failure = error else if (first !== error) first.addSuppressed(error)

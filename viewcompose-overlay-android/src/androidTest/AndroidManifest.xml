@@ -1,0 +1,6 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <activity android:name="com.viewcompose.overlay.android.OverlayWindowActivity"
+            android:exported="false" />
+    </application>
+</manifest>
