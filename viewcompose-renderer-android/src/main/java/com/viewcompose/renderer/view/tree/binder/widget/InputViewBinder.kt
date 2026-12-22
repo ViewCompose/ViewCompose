@@ -84,20 +84,21 @@ internal object InputViewBinder {
         view: ViewComposeEditText,
         spec: TextFieldSpec,
     ) {
-        view.hint = spec.placeholder
-        view.isEnabled = spec.enabled
-        view.isSingleLine = spec.singleLine
-        view.minLines = if (spec.singleLine) 1 else spec.minLines
-        view.maxLines = if (spec.singleLine) 1 else spec.maxLines
-        view.textController.updateEditorConfiguration(
-            inputType = spec.inputType,
-            editorOptions = spec.editorOptions,
-        )
-        view.setHintTextColor(spec.hintColor)
-        applyCursorColor(view, spec.cursorColor)
-        applyReadOnly(view, spec.readOnly)
-        applyAutofillHints(view, spec.autofillHints)
-        view.textController.bind(spec)
+        view.textController.bind(spec) {
+            view.hint = spec.placeholder
+            view.isEnabled = spec.enabled
+            view.isSingleLine = spec.singleLine
+            view.minLines = if (spec.singleLine) 1 else spec.minLines
+            view.maxLines = if (spec.singleLine) 1 else spec.maxLines
+            view.textController.updateEditorConfiguration(
+                inputType = spec.inputType,
+                editorOptions = spec.editorOptions,
+            )
+            view.setHintTextColor(spec.hintColor)
+            applyCursorColor(view, spec.cursorColor)
+            applyReadOnly(view, spec.readOnly)
+            applyAutofillHints(view, spec.autofillHints)
+        }
     }
 
     fun bindCheckbox(

@@ -270,6 +270,130 @@ class TextFieldControllerTest {
         )
     }
 
+    @Test
+    @Config(sdk = [28, 35])
+    fun `interrupted nested batch publishes once and stale calls cannot end a new batch`() {
+        val state = TextFieldState()
+        val view = boundView(state)
+        val first = requireNotNull(view.onCreateInputConnection(EditorInfo()))
+        assertTrue(first.beginBatchEdit())
+        assertTrue(first.beginBatchEdit())
+        assertTrue(first.commitText("文", 1))
+        first.endBatchEdit()
+        assertEquals("", state.text)
+        first.closeConnection()
+        assertEquals(TextFieldValue("文"), state.value)
+        assertEquals(state.value, InputViewBinder.readTextFieldValue(view))
+        val next = requireNotNull(view.onCreateInputConnection(EditorInfo()))
+        assertTrue(next.beginBatchEdit())
+        assertTrue(next.commitText("字", 1))
+        assertFalse(first.endBatchEdit())
+        first.closeConnection()
+        assertFalse(first.beginBatchEdit())
+        assertFalse(first.commitText("old", 1))
+        assertEquals("文", state.text)
+        next.endBatchEdit()
+        assertEquals(TextFieldValue("文字"), state.value)
+        assertEquals(state.value, InputViewBinder.readTextFieldValue(view))
+        assertTrue(state.undo())
+        assertEquals("文", state.text)
+        assertTrue(state.undo())
+        assertEquals("", state.text)
+        assertFalse(state.undo())
+        assertTrue(state.redo())
+        assertTrue(state.redo())
+        assertEquals("文字", state.text)
+    }
+
+    @Test
+    @Config(sdk = [28, 35])
+    fun `replacement finishes pending composition even without explicit close`() {
+        val state = TextFieldState()
+        val view = boundView(state)
+        val first = requireNotNull(view.onCreateInputConnection(EditorInfo()))
+        assertTrue(first.beginBatchEdit())
+        assertTrue(first.setComposingText("かな", 1))
+        val next = requireNotNull(view.onCreateInputConnection(EditorInfo()))
+        assertEquals(TextFieldValue("かな"), state.value)
+        first.closeConnection()
+        assertTrue(next.commitText("字", 1))
+        assertEquals("かな字", state.text)
+        assertTrue(state.undo())
+        assertEquals("かな", state.text)
+        assertTrue(state.undo())
+        assertEquals("", state.text)
+    }
+
+    @Test
+    @Config(sdk = [28, 35])
+    fun `a same state rebind keeps pending text and a new owner never inherits the batch`() {
+        val first = TextFieldState()
+        val view = boundView(first)
+        val connection = requireNotNull(view.onCreateInputConnection(EditorInfo()))
+        assertTrue(connection.beginBatchEdit())
+        assertTrue(connection.commitText("文", 1))
+        InputViewBinder.bindTextField(view, spec(first).copy(placeholder = "still editing"))
+        assertEquals("文", view.text.toString())
+        assertEquals("", first.text)
+        val second = TextFieldState(TextFieldValue("new"))
+        InputViewBinder.bindTextField(view, spec(second))
+        assertEquals("文", first.text)
+        assertEquals(second.value, InputViewBinder.readTextFieldValue(view))
+        val next = requireNotNull(view.onCreateInputConnection(EditorInfo()))
+        assertTrue(next.commitText("!", 1))
+        connection.closeConnection()
+        assertFalse(connection.commitText("old", 1))
+        assertEquals("new!", second.text)
+        assertTrue(second.undo())
+        assertEquals("new", second.text)
+        assertFalse(second.undo())
+    }
+
+    @Test
+    @Config(sdk = [28, 35])
+    fun `disabling edits drains the batch before binding the same owner`() {
+        val state = TextFieldState()
+        val view = boundView(state)
+        val first = requireNotNull(view.onCreateInputConnection(EditorInfo()))
+        assertTrue(first.beginBatchEdit())
+        assertTrue(first.commitText("文", 1))
+        InputViewBinder.bindTextField(view, spec(state).copy(readOnly = true))
+        assertEquals(TextFieldValue("文"), state.value)
+        assertEquals(state.value, InputViewBinder.readTextFieldValue(view))
+        assertFalse(first.commitText("old", 1))
+        assertEquals(null, view.onCreateInputConnection(EditorInfo()))
+    }
+
+    @Test
+    fun `programmatic replacement supersedes an unpublished batch`() {
+        val state = TextFieldState()
+        val view = boundView(state)
+        val first = requireNotNull(view.onCreateInputConnection(EditorInfo()))
+        assertTrue(first.beginBatchEdit())
+        assertTrue(first.commitText("文", 1))
+        state.setTextAndPlaceCursorAtEnd("new")
+        InputViewBinder.bindTextField(view, spec(state))
+        first.endBatchEdit()
+        assertEquals(TextFieldValue("new"), state.value)
+        assertEquals(state.value, InputViewBinder.readTextFieldValue(view))
+        assertTrue(state.undo())
+        assertEquals("", state.text)
+        assertFalse(state.canUndo)
+    }
+
+    @Test
+    fun `modern input methods cannot mutate a replacement editor through a retired connection`() {
+        val state = TextFieldState()
+        val view = boundView(state)
+        val first = requireNotNull(view.onCreateInputConnection(EditorInfo()))
+        val next = requireNotNull(view.onCreateInputConnection(EditorInfo()))
+        assertFalse(first.commitText("old", 1, null))
+        assertFalse(first.setComposingText("old", 1, null))
+        assertFalse(first.replaceText(0, 0, "old", 1, null))
+        assertTrue(next.commitText("字", 1, null))
+        assertEquals(TextFieldValue("字"), state.value)
+    }
+
     private fun boundView(
         state: TextFieldState,
         inputTransformation: InputTransformation? = null,
