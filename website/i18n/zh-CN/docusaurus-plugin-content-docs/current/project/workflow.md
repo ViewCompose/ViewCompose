@@ -1,6 +1,6 @@
 ---
 translation_source: project/workflow.md
-translation_source_hash: 36c566883114664428b3b3d4479cb772f6d0890684eaccd28d8a7e7ef8715181
+translation_source_hash: 78fa43f723bfaa41ad8fd5e28fe94f1a876b68090abac0142192e306344cfa63
 translation_status: current
 ---
 
@@ -128,6 +128,12 @@ Architecture、Migration 与 redirect。每个检测到的结构化 capability �
 `qaQuick` 负责编译核心模块、运行单元测试，并执行包含语言放置与已审阅翻译指纹在内的统一文档
 门禁。`qaPreview` 运行 `:viewcompose-preview:verifyPaparazziDebug`，作为独立可见的视觉 CI 检查。
 只有审阅生成图片与差异后，视觉变更才能更新已提交基准；禁止仅为通过门禁而录制原因不明的差异。
+
+完整的 `qaQuick` 读取发布清单，与 `qaAffected` 共用任务选择规则，为每个注册项目选择
+编译和单元测试任务，优先选择 Android 调试任务。缺少项目或任务会使规划失败。2026-12-22
+将配置后的任务图与模块手册及平台清单逐项对照，选中测试的模块从 37/39 增至 39/39
+（提高 5.13 个百分点，**改善**）。单独重跑补回的两个 JVM 测试套件，文本核心通过 23/23，
+序列化通过 10/10。预演仅验证选择范围，注册新模块后应再次逐项对照。
 
 修改质量插件时运行 `./gradlew :viewcompose-quality-build:test`。2026-12-22 将
 `verifyAiProjectAnalysis` 补入预期依赖后，已有本地测试从 68/69 提高到 69/69

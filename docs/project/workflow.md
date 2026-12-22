@@ -118,6 +118,14 @@ including language placement and reviewed translation fingerprints. `qaPreview` 
 update committed baselines only after the generated images and differences have been reviewed;
 never record an unexplained mismatch merely to make the gate pass.
 
+Complete `qaQuick` reads the publication catalog and selects a compile and unit-test task
+for every registered project, using the same task selection as `qaAffected`. Android debug
+tasks take precedence. A missing project or task stops planning. On 2026-12-22, checking
+the configured graph against the module manuals and platform list increased test selection
+from 37/39 to 39/39 (+5.13 percentage points, **improved**). The two recovered JVM suites
+passed 23/23 Text Core and 10/10 Serialization cases in a separate rerun. A dry run checks
+selection only. Repeat the inventory comparison after registering a module.
+
 When editing the quality plugin, run `./gradlew :viewcompose-quality-build:test`.
 On 2026-12-22, restoring `verifyAiProjectAnalysis` to the expected dependencies raised
 the existing local suite from 68/69 to 69/69 passing (+1.45 percentage points, **improved**).

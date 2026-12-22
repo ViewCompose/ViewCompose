@@ -5,6 +5,7 @@ import org.gradle.api.provider.Provider
 import org.gradle.testfixtures.ProjectBuilder
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -52,9 +53,16 @@ class LifecycleQualityTasksTest {
         )
 
         val qaQuick = project.tasks.getByName("qaQuick")
-        assertEquals(qaQuickTaskPaths.size, qaQuickTaskPaths.toSet().size)
         assertEquals(
-            qaQuickTaskPaths.toSet() + setOf(
+            setOf(
+                ":samples:counter:assembleDebug",
+                ":samples:counter:compileDebugAndroidTestKotlin",
+                ":samples:tutorials:assembleDebug",
+                ":samples:tutorials:compileDebugAndroidTestKotlin",
+                ":app:compileDebugKotlin",
+                ":viewcompose-benchmark:compileBenchmarkKotlin",
+                ":integration-tests:paging-presenter:test",
+                ":app:testDebugUnitTest",
                 "verifyModulePackageRoots",
                 "verifyAndroidModuleNamespaces",
                 "verifyModuleDependencyBoundaries",
@@ -153,6 +161,41 @@ class LifecycleQualityTasksTest {
             ),
             project.tasks.getByName("qaPreview").stringDependencies(),
         )
+    }
+
+    @Test
+    fun `complete verification follows the catalog and requires both tasks for new artifacts`() {
+        val root = ProjectBuilder.builder().withProjectDir(temporaryFolder.newFolder("root")).build()
+        root.pluginManager.apply(ViewComposeQualityRootPlugin::class.java)
+        val extension = root.extensions.getByType(ViewComposeQualityExtension::class.java)
+        val catalog = temporaryFolder.newFile("catalog.properties")
+        extension.moduleCatalogFile.set(catalog)
+        val jvm = ProjectBuilder.builder().withName("added-jvm").withParent(root).build()
+        val android = ProjectBuilder.builder().withName("added-android").withParent(root).build()
+        jvm.tasks.register("compileKotlin")
+        jvm.tasks.register("test")
+        android.tasks.register("compileDebugKotlin")
+        android.tasks.register("test")
+        android.tasks.register("testDebugUnitTest")
+        catalog.writeText("module.added-jvm.version=1\nmodule.added-android.version=1\n")
+        assertEquals(
+            setOf(
+                ":added-jvm:compileKotlin",
+                ":added-jvm:test",
+                ":added-android:compileDebugKotlin",
+                ":added-android:testDebugUnitTest",
+            ),
+            root.completeArtifactVerificationTasks(extension),
+        )
+
+        val added = ProjectBuilder.builder().withName("missing-test").withParent(root).build()
+        added.tasks.register("compileKotlin")
+        catalog.appendText("module.missing-test.version=1\n")
+        val error = assertThrows(IllegalStateException::class.java) {
+            root.completeArtifactVerificationTasks(extension)
+        }
+        assertTrue(error.message.orEmpty().contains("missing-test"))
+        assertTrue(error.message.orEmpty().contains("unit test"))
     }
 
     @Test

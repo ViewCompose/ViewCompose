@@ -52,5 +52,10 @@ only immutable `NavRoute`/`NavValue` is retained. Decode rejects unknown names, 
 wrong variants; omitted defaults are reconstructed. Keep schema restore-compatible; alternative
 JSON names are disabled.
 
+Complete `qaQuick` now includes `:viewcompose-navigation-kotlinx-serialization:test`.
+The 2026-12-22 JVM rerun preserved all 10/10 passes (zero change, **no material change**).
+This covers the existing schemas only. Run the task directly when extending the codec and
+add cases for each newly supported schema.
+
 See [Navigation Core](../viewcompose-navigation-core/README.md), [architecture](../../architecture/navigation.md),
 [Compose migration](../../migration/compose-navigation.md), and the [generated API](https://docs.viewcompose.com/api/viewcompose-navigation-kotlinx-serialization/current/).

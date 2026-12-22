@@ -166,20 +166,7 @@ internal object AffectedVerificationPlanner {
         val tasks = linkedSetOf<String>()
         if (PullRequestGateFamily.ModuleVerification in input.gateFamilies) {
             tasks += moduleVerificationTasks
-            selectedArtifacts.sorted().forEach { artifact ->
-                val available = projectTasks[":$artifact"]
-                    ?: error("Registered artifact '$artifact' has no configured Gradle project.")
-                tasks += ":$artifact:${available.requiredPreferredTask(
-                    artifact,
-                    "compile",
-                    listOf("compileDebugKotlin", "compileKotlin"),
-                )}"
-                tasks += ":$artifact:${available.requiredPreferredTask(
-                    artifact,
-                    "unit test",
-                    listOf("testDebugUnitTest", "test"),
-                )}"
-            }
+            tasks += artifactVerificationTasks(selectedArtifacts, projectTasks)
         }
         if (PullRequestGateFamily.ReleaseIntent in input.gateFamilies) {
             tasks += releaseVerificationTasks
@@ -203,6 +190,28 @@ internal object AffectedVerificationPlanner {
             selectedArtifacts = selectedArtifacts,
             taskPaths = tasks,
         )
+    }
+
+    fun artifactVerificationTasks(
+        artifacts: Set<String>,
+        projectTasks: Map<String, Set<String>>,
+    ): Set<String> = buildSet {
+        artifacts.sorted().forEach { artifact ->
+            val available = projectTasks[":$artifact"]
+                ?: error("Registered artifact '$artifact' has no configured Gradle project.")
+            val compile = available.requiredPreferredTask(
+                artifact,
+                "compile",
+                listOf("compileDebugKotlin", "compileKotlin"),
+            )
+            val test = available.requiredPreferredTask(
+                artifact,
+                "unit test",
+                listOf("testDebugUnitTest", "test"),
+            )
+            add(":$artifact:$compile")
+            add(":$artifact:$test")
+        }
     }
 
     private fun projectTasksForScope(
