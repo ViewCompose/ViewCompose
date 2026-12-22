@@ -9,6 +9,7 @@ android {
 
     defaultConfig {
         minSdk = 24
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     compileOptions {
@@ -41,4 +42,8 @@ dependencies {
     implementation(libs.androidx.dynamicanimation)
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
+    androidTestImplementation("androidx.customview:customview:1.1.0")
+    androidTestImplementation(libs.androidx.junit)
+    androidTestImplementation(libs.androidx.test.core)
+    androidTestImplementation(libs.androidx.espresso.core)
 }

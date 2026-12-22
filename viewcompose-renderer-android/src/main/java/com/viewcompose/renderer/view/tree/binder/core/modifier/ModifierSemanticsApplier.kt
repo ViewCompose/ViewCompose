@@ -2,6 +2,8 @@ package com.viewcompose.renderer.view.tree
 
 import android.os.Bundle
 import android.view.View
+import android.view.ViewGroup
+import android.view.accessibility.AccessibilityEvent
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.ImageView
@@ -10,6 +12,7 @@ import android.widget.Switch
 import androidx.core.view.AccessibilityDelegateCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
+import androidx.core.view.accessibility.AccessibilityNodeProviderCompat
 import com.viewcompose.renderer.R
 import com.viewcompose.ui.modifier.SemanticsCollectionSelectionMode
 import com.viewcompose.ui.modifier.SemanticsConfiguration
@@ -18,12 +21,10 @@ import com.viewcompose.ui.modifier.SemanticsRole
 
 /**
  * Maps declarative semantics modifiers to Android accessibility properties.
- * Maps declarative semantics modifiers to Android accessibility properties.
  */
 internal object ModifierSemanticsApplier {
     /**
      * Applies semantics, restoring captured native accessibility state when configuration becomes empty.
-     * Applies semantics, restoring the captured native accessibility state when empty.
      */
     fun apply(
         view: View,
@@ -37,7 +38,6 @@ internal object ModifierSemanticsApplier {
         }
 
         // Capture native state on first application so later modifier removal can restore it completely.
-        // Capture native state on first semantics application so modifier removal can fully restore it.
         val state = existingState ?: SemanticsViewState.capture(view).also { captured ->
             view.setTag(R.id.viewcompose_semantics_state, captured)
         }
@@ -209,6 +209,38 @@ internal object ModifierSemanticsApplier {
                 )
             }
         }
+
+        // A role decorates the host node. Discovery and events still belong to the original
+        // delegate, including its decision to withhold a provider or veto a child event.
+        override fun getAccessibilityNodeProvider(host: View): AccessibilityNodeProviderCompat? =
+            if (original != null) original.getAccessibilityNodeProvider(host)
+            else super.getAccessibilityNodeProvider(host)
+
+        override fun sendAccessibilityEvent(host: View, eventType: Int) {
+            original?.sendAccessibilityEvent(host, eventType) ?: super.sendAccessibilityEvent(host, eventType)
+        }
+
+        override fun sendAccessibilityEventUnchecked(host: View, event: AccessibilityEvent) {
+            original?.sendAccessibilityEventUnchecked(host, event) ?: super.sendAccessibilityEventUnchecked(host, event)
+        }
+
+        override fun dispatchPopulateAccessibilityEvent(host: View, event: AccessibilityEvent): Boolean =
+            original?.dispatchPopulateAccessibilityEvent(host, event) ?: super.dispatchPopulateAccessibilityEvent(host, event)
+
+        override fun onInitializeAccessibilityEvent(host: View, event: AccessibilityEvent) {
+            original?.onInitializeAccessibilityEvent(host, event) ?: super.onInitializeAccessibilityEvent(host, event)
+        }
+
+        override fun onPopulateAccessibilityEvent(host: View, event: AccessibilityEvent) {
+            original?.onPopulateAccessibilityEvent(host, event) ?: super.onPopulateAccessibilityEvent(host, event)
+        }
+
+        override fun onRequestSendAccessibilityEvent(
+            host: ViewGroup,
+            child: View,
+            event: AccessibilityEvent,
+        ): Boolean = original?.onRequestSendAccessibilityEvent(host, child, event)
+            ?: super.onRequestSendAccessibilityEvent(host, child, event)
 
         override fun performAccessibilityAction(
             host: View,
