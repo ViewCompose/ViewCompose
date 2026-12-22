@@ -214,12 +214,14 @@ internal class AndroidTextFieldController(
         val preserveBatch = sameOwner && pendingInputSync && activeConnection?.batchStart == spec.value
         val replacingValue = sameOwner && inBatch && activeConnection?.batchStart != spec.value
         val retire = !sameOwner || spec.readOnly || !spec.enabled
+        val finishesComposition = sameOwner && activeConnection != null &&
+            spec.value.composition != null && spec.state.value == spec.value && !replacingValue
         if (retire) {
             if (replacingValue) pendingInputSync = false
             closeConnection()
         }
         // A close can publish a newer value than the snapshot that requested read-only mode.
-        val value = if (retire && preserveBatch) spec.state.value else spec.value
+        val value = if (retire && (preserveBatch || finishesComposition)) spec.state.value else spec.value
         applyingFrameworkValue = true
         try {
             configure()

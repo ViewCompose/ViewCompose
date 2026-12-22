@@ -365,6 +365,20 @@ class TextFieldControllerTest {
     }
 
     @Test
+    @Config(sdk = [28, 35])
+    fun `read only rebind does not restore composition finished by closing the connection`() {
+        val state = TextFieldState()
+        val view = boundView(state)
+        val connection = requireNotNull(view.onCreateInputConnection(EditorInfo()))
+        assertTrue(connection.setComposingText("かな", 1))
+        assertTrue(state.composition != null)
+        InputViewBinder.bindTextField(view, spec(state).copy(readOnly = true))
+        assertEquals(TextFieldValue("かな"), state.value)
+        assertEquals(state.value, InputViewBinder.readTextFieldValue(view))
+        assertFalse(connection.commitText("old", 1))
+    }
+
+    @Test
     fun `programmatic replacement supersedes an unpublished batch`() {
         val state = TextFieldState()
         val view = boundView(state)
