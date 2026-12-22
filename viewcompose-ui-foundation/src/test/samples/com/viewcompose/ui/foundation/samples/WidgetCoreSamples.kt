@@ -152,6 +152,7 @@ import com.viewcompose.ui.node.ImageSource
 import com.viewcompose.ui.node.LazyItemTable
 import com.viewcompose.ui.node.LazyItemTableUpdate
 import com.viewcompose.ui.node.SegmentedControlItem
+import com.viewcompose.ui.node.TextFieldAutofillHint
 import com.viewcompose.ui.node.NodeType
 import com.viewcompose.ui.node.TextAlign
 import com.viewcompose.ui.node.TextOverflow
@@ -865,6 +866,7 @@ fun modalBottomSheetAppearanceSample() {
 }
 
 fun basicTextFieldStyleSample() {
+    val categories = mutableSetOf(TextFieldAutofillHint.Username)
     val style = BasicTextFieldStyle(
         cursorColor = 0xFF0055AA.toInt(),
         textColor = 0xFF101820.toInt(),
@@ -882,10 +884,13 @@ fun basicTextFieldStyleSample() {
         BasicTextField(
             state = TextFieldState(TextFieldValue("Ready")),
             style = style,
+            autofillHints = categories,
         )
     }.single()
     val spec = node.spec as TextFieldNodeProps
 
+    categories.clear()
+    check(spec.autofillHints == setOf(TextFieldAutofillHint.Username))
     check(spec.backgroundColor == style.containerColor)
     check(spec.cursorColor == style.cursorColor)
     check(spec.minHeight == style.minimumHeight)

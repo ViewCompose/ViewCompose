@@ -79,10 +79,11 @@ data class BasicTextFieldStyle(
  * @param minLines minimum visual line count when [singleLine] is `false`
  * @param keyboardOptions keyboard type, capitalization, correction, and IME action policy
  * @param inputTransformation optional synchronous edit filter
- * @param receiveContent accepted rich-content policy
+ * @param receiveContent synchronous policy. Rejected items never fall back to native insertion.
  * @param onKeyboardAction callback that may consume an IME action on the renderer thread
  * @param onFocusChange callback invoked when native focus changes
- * @param autofillHints semantic Android autofill categories
+ * @param autofillHints Android categories copied at declaration in linear time. Later caller edits
+ *   take effect on the next declaration. Android applies the categories from API 26.
  * @param key optional stable sibling identity used during reconciliation
  * @param modifier ordered configuration appended to the emitted editable node
  */
@@ -307,7 +308,7 @@ private fun basicTextFieldSpec(
         receiveContent = receiveContent,
         onKeyboardAction = onKeyboardAction,
         onFocusChange = onFocusChange,
-        autofillHints = autofillHints,
+        autofillHints = autofillHints.toSet(),
         hintColor = hintColor,
         readOnly = readOnly,
         textColor = textColor,
