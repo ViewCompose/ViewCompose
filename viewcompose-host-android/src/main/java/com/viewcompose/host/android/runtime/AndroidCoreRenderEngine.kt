@@ -61,7 +61,11 @@ class AndroidCoreRenderEngine : CoreRenderEngine {
      *
      * [previousMountedNodes] may contain opaque values from another engine; values that are not
      * renderer [MountedNode] instances are ignored. Commit effects are returned for the render
-     * session to execute only after the complete frame succeeds.
+     * session to execute only after the complete frame succeeds. A change of root decoration
+     * keeps the old owner until the replacement binds. Failed candidates are discarded and the
+     * same previous roots remain valid for retry.
+     *
+     * @sample com.viewcompose.host.android.samples.renderIntoSample
      *
      * @param container Android parent that owns the rendered tree
      * @param previousMountedNodes opaque nodes returned by the preceding successful frame
@@ -112,42 +116,39 @@ class AndroidCoreRenderEngine : CoreRenderEngine {
     ): CoreRenderFrame {
         val androidContainer = container.requireAndroidViewGroup()
         val previous = previousMountedNodes.filterIsInstance<MountedNode>()
-        val hostResolution = resolveRenderHost(
-            container = androidContainer,
-            previousMountedNodes = previous,
-            nodes = nodes,
-        )
-        val logicalOwnerTransfer =
-            androidContainer.getTag(R.id.viewcompose_lazy_logical_owner_transfer) == true
-        val propagatedOwnerTransfer = logicalOwnerTransfer && hostResolution.host !== androidContainer
-        if (propagatedOwnerTransfer) {
-            hostResolution.host.setTag(R.id.viewcompose_lazy_logical_owner_transfer, true)
-        }
+        val resolution = resolveRenderHost(androidContainer, nodes)
         val rendererCollector = timingCollector?.toRendererTimingCollector()
-        val result = try {
-            if (rendererCollector == null) {
-                ViewTreeRenderer.renderInto(
-                    container = hostResolution.host,
-                    previous = if (hostResolution.remounted) emptyList() else previous,
-                    nodes = nodes,
-                    collectDiagnostics = diagnosticLevel == RenderFrameDiagnosticLevel.Tree,
-                    collectStatistics = diagnosticLevel != RenderFrameDiagnosticLevel.None,
-                )
-            } else {
-                ViewTreeRenderer.renderIntoWithTiming(
-                    container = hostResolution.host,
-                    previous = if (hostResolution.remounted) emptyList() else previous,
-                    nodes = nodes,
-                    timingCollector = rendererCollector,
-                    collectDiagnostics = diagnosticLevel == RenderFrameDiagnosticLevel.Tree,
-                    collectStatistics = diagnosticLevel != RenderFrameDiagnosticLevel.None,
-                )
-            }
-        } finally {
-            if (propagatedOwnerTransfer) {
-                hostResolution.host.setTag(R.id.viewcompose_lazy_logical_owner_transfer, null)
+        val result = withRenderHost(androidContainer, resolution) { host ->
+            val propagateTransfer = host !== androidContainer &&
+                androidContainer.getTag(R.id.viewcompose_lazy_logical_owner_transfer) == true
+            if (propagateTransfer) host.setTag(R.id.viewcompose_lazy_logical_owner_transfer, true)
+            val retained = if (resolution.previousHost == null) previous else emptyList()
+            try {
+                if (rendererCollector == null) {
+                    ViewTreeRenderer.renderInto(
+                        container = host,
+                        previous = retained,
+                        nodes = nodes,
+                        collectDiagnostics = diagnosticLevel == RenderFrameDiagnosticLevel.Tree,
+                        collectStatistics = diagnosticLevel != RenderFrameDiagnosticLevel.None,
+                    )
+                } else {
+                    ViewTreeRenderer.renderIntoWithTiming(
+                        container = host,
+                        previous = retained,
+                        nodes = nodes,
+                        timingCollector = rendererCollector,
+                        collectDiagnostics = diagnosticLevel == RenderFrameDiagnosticLevel.Tree,
+                        collectStatistics = diagnosticLevel != RenderFrameDiagnosticLevel.None,
+                    )
+                }
+            } finally {
+                if (propagateTransfer) host.setTag(R.id.viewcompose_lazy_logical_owner_transfer, null)
             }
         }
+        val transitionFailures = resolution.previousHost?.let { old ->
+            disposeForHostTransition(old, previous)
+        }.orEmpty()
         return CoreRenderFrame(
             mountedNodes = result.mountedNodes,
             observedPropertyTargets = observedPropertyTargets(result.mountedNodes),
@@ -164,7 +165,7 @@ class AndroidCoreRenderEngine : CoreRenderEngine {
                     commit = effect.commit,
                 )
             },
-            commitFailures = hostResolution.transitionFailures + result.commitFailures.map { failure ->
+            commitFailures = transitionFailures + result.commitFailures.map { failure ->
                 CoreRenderCommitFailure(
                     operation = failure.operation?.toCoreOperation(),
                     nodeKey = failure.nodeKey,
@@ -455,12 +456,10 @@ class AndroidCoreRenderEngine : CoreRenderEngine {
         // Reattach through the host required by the detached tree. Attaching decorated roots
         // directly to the outer container would make the first cross-owner render interpret the
         // missing synthetic host as a host transition and release the tree before it can rebind.
-        val renderHost = resolveRenderHost(
-            container = androidContainer,
-            previousMountedNodes = emptyList(),
-            nodes = nodes.map(MountedNode::vnode),
-        ).host
-        ViewTreeRenderer.attachReusableMounted(renderHost, nodes)
+        val resolution = resolveRenderHost(androidContainer, nodes.map(MountedNode::vnode))
+        withRenderHost(androidContainer, resolution) { host ->
+            ViewTreeRenderer.attachReusableMounted(host, nodes)
+        }
         return reusable.takeNodes(expected = nodes).orEmpty()
     }
 
@@ -503,48 +502,46 @@ class AndroidCoreRenderEngine : CoreRenderEngine {
         return targets
     }
 
-    private fun resolveRenderHost(
-        container: ViewGroup,
-        previousMountedNodes: List<MountedNode>,
-        nodes: List<VNode>,
-    ): RenderHostResolution {
-        if (container is ViewDecorationHostLayout) {
-            return RenderHostResolution(host = container)
-        }
+    private fun resolveRenderHost(container: ViewGroup, nodes: List<VNode>): RenderHostResolution {
+        if (container is ViewDecorationHostLayout) return RenderHostResolution(container)
         val existing = decorationHostOrNull(container)
-        val requiresHost = requiresRootHost(nodes)
-        if (!requiresHost) {
-            if (existing == null) {
-                return RenderHostResolution(host = container)
-            }
-            val failures = disposeForHostTransition(existing, previousMountedNodes)
-            container.removeView(existing)
-            container.setTag(R.id.viewcompose_decoration_render_host, null)
-            return RenderHostResolution(
-                host = container,
-                remounted = previousMountedNodes.isNotEmpty(),
-                transitionFailures = failures,
-            )
+        return when {
+            !requiresRootHost(nodes) -> RenderHostResolution(container, previousHost = existing)
+            existing != null -> RenderHostResolution(existing)
+            else -> RenderHostResolution(ViewDecorationHostLayout(container.context), previousHost = container)
         }
+    }
 
-        if (existing != null) {
-            if (existing.parent !== container) {
-                (existing.parent as? ViewGroup)?.removeView(existing)
-                attachDecorationHost(container, existing)
+    // The outer tag identifies the committed owner. Keep it and the old roots live while the
+    // renderer checkpoints insertions into the direct container or the provisional wrapper.
+    private inline fun <T> withRenderHost(
+        container: ViewGroup,
+        resolution: RenderHostResolution,
+        render: (ViewGroup) -> T,
+    ): T {
+        val host = resolution.host
+        val previous = resolution.previousHost
+        val result = try {
+            if (host !== container && host.parent !== container) {
+                (host.parent as? ViewGroup)?.removeView(host)
+                attachDecorationHost(container, host as ViewDecorationHostLayout)
             }
-            return RenderHostResolution(host = existing)
+            render(host)
+        } catch (error: Throwable) {
+            if (previous === container && host.parent === container) {
+                try {
+                    container.removeView(host)
+                } catch (cleanup: Throwable) {
+                    if (cleanup !== error) error.addSuppressed(cleanup)
+                }
+            }
+            throw error
         }
-
-        val transitionFailures = disposeForHostTransition(container, previousMountedNodes)
-        val host = ViewDecorationHostLayout(container.context).also { newHost ->
-            container.setTag(R.id.viewcompose_decoration_render_host, newHost)
-            attachDecorationHost(container, newHost)
+        if (previous != null) {
+            container.setTag(R.id.viewcompose_decoration_render_host, host.takeUnless { it === container })
+            if (previous !== container) container.removeView(previous)
         }
-        return RenderHostResolution(
-            host = host,
-            remounted = previousMountedNodes.isNotEmpty(),
-            transitionFailures = transitionFailures,
-        )
+        return result
     }
 
     private fun decorationHostOrNull(container: ViewGroup): ViewDecorationHostLayout? {
@@ -600,8 +597,7 @@ class AndroidCoreRenderEngine : CoreRenderEngine {
 
     private data class RenderHostResolution(
         val host: ViewGroup,
-        val remounted: Boolean = false,
-        val transitionFailures: List<CoreRenderCommitFailure> = emptyList(),
+        val previousHost: ViewGroup? = null,
     )
 
     private fun com.viewcompose.renderer.view.tree.RenderStats.toCoreStats(): RenderStats {
