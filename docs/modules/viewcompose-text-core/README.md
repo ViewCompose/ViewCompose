@@ -216,3 +216,10 @@ including 12 new `TextHistorySnapshotTest` cases. Both text probes now meet thei
 composition correctness, not IME/device or editing-latency acceptance. The renderer's
 `TextFieldControllerTest` owns native `finishComposingText` verification; the next action is to run
 that bridge on Android and measure large-history workloads before making performance claims.
+
+Complete `qaQuick` now selects `:viewcompose-text-core:test`, including the four examples
+above. On 2026-12-22, inspecting `compileTestKotlin` inputs and test bytecode confirmed
+coverage rose from 0/4 to 4/4 (+100 percentage points, **improved**). An invalid call in an
+isolated copy stopped compilation. All 23 existing tests and the new example test passed
+(24/24). The runtime JAR contains no sample classes. Rerun the JVM task after editing a
+sample and check input-method behavior separately on Android.
