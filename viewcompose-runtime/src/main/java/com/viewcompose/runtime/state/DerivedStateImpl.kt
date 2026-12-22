@@ -1,5 +1,6 @@
 package com.viewcompose.runtime.state
 
+import com.viewcompose.runtime.SnapshotDerivedReads
 import com.viewcompose.runtime.SnapshotRuntime
 import com.viewcompose.runtime.State
 import com.viewcompose.runtime.observation.ObservableState
@@ -15,25 +16,41 @@ import com.viewcompose.runtime.observation.RuntimeObservation
  */
 internal class DerivedStateImpl<T>(
     private val block: () -> T,
-) : State<T>, ObservableState {
+) : State<T> {
+    private val live = DerivedStateCache<T>()
+
+    override val value: T
+        get() {
+            val snapshot = SnapshotRuntime.currentReadSnapshot()
+            val globalId = SnapshotRuntime.currentGlobalId()
+            // A read-only composition at the current version shares the live computation.
+            // Older pins and snapshots with pending writes must never replace its dependencies.
+            if (snapshot != null && snapshot.tokenId != globalId) {
+                val reads = snapshot.derivedReads ?: SnapshotDerivedReads().also { snapshot.derivedReads = it }
+                return reads.cacheFor(this).read(snapshot.tokenId, block)
+            }
+            return live.read(globalId, block)
+        }
+}
+
+/** Each read view keeps its cached value and the upstream observation that produced it together. */
+internal class DerivedStateCache<T> : ObservableState {
     private val observers = LinkedHashSet<Observation>()
 
     private var dependencyObservation: Observation? = null
     private var cachedValue: Any? = Uninitialized
     private var dirty: Boolean = true
-    private var lastReadToken: Long = Long.MIN_VALUE
+    private var lastReadId: Int = 0
 
-    override val value: T
-        get() {
-            RuntimeObservation.recordRead(this)
-            val readToken = SnapshotRuntime.currentReadToken()
-            if (dirty || lastReadToken != readToken) {
-                recompute()
-                lastReadToken = readToken
-            }
-            @Suppress("UNCHECKED_CAST")
-            return cachedValue as T
+    fun read(readId: Int, block: () -> T): T {
+        RuntimeObservation.recordRead(this)
+        if (dirty || lastReadId != readId) {
+            recompute(block)
+            lastReadId = readId
         }
+        @Suppress("UNCHECKED_CAST")
+        return cachedValue as T
+    }
 
     override fun addObserver(observer: Observation) {
         if (observers.isEmpty()) dirty = true
@@ -48,7 +65,7 @@ internal class DerivedStateImpl<T>(
         }
     }
 
-    private fun recompute() {
+    private fun recompute(block: () -> T) {
         val previous = dependencyObservation
         val nextValue: T
         if (previous == null) {
@@ -66,7 +83,6 @@ internal class DerivedStateImpl<T>(
 
     private fun invalidate() {
         dirty = true
-        lastReadToken = Long.MIN_VALUE
         ObservationInvalidations.enqueue(observers.toList())
     }
 

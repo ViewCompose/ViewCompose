@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "summary": "Preserve atomic snapshot publication and isolate derived dependencies across read views.",
+  "changes": [
+    {
+      "artifact": "viewcompose-runtime",
+      "impact": "fix"
+    }
+  ]
+}

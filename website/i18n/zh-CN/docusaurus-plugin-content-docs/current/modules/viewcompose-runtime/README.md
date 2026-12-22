@@ -1,6 +1,6 @@
 ---
 translation_source: modules/viewcompose-runtime/README.md
-translation_source_hash: ae372895249f07143783d85a42dff13bb374e52105a3794012ebee84a37d1972
+translation_source_hash: 035b1acac76d9d4121c657da99701b63b2201c955ba3dc38a45b22eb13b3ecfa
 translation_status: current
 schema_version: 2
 document_id: module.viewcompose-runtime
@@ -209,6 +209,26 @@ composer.dispose()
 JVM target 11 和相同源码聚合测试工具，不证明延迟改善、Android 行为或 Gradle 依赖隔离。
 下一步通过 Gradle 执行最终模块测试与编译示例，再验证文本、动画和手势集成后关闭执行计划。
 
+### 快照发布回归验证
+
+2026 年 12 月 22 日，在 JDK 21 和 Kotlin 2.2.10 上，`SnapshotPublicationTest` 的四个用例从
+`6f31f806` 的 0/4 提升至当前代码的 4/4（增加 100 个百分点，结论为 `improved`）。
+两种写入顺序下，最终策略比较抛错都不会改变全局历史或父级缓冲区。调整候选值后可重试，
+净变化为零的提交不推进版本。通知失败仍发生在提交之后。这些是确定性的 JVM 检查，
+下一次发布的制品仍需单独验证。
+
+### 跨快照读取派生状态
+
+在尚未发布的当前代码中，读取历史分支或随后放弃的分支时，当前组合仍订阅原来的输入。
+提交分支切换后，订阅会随之改变。显式创建的观察者和创建它的快照都需要分别释放。
+
+2026 年 12 月 22 日，`DerivedSnapshotIsolationTest` 从仅修复发布问题时的 0/5 提升至两项修复后的
+5/5（增加 100 个百分点，结论为 `improved`）。原审查用例从 `6f31f806` 的 10/17 提升至
+17/17（增加 41.18 个百分点）。逐项核对名称后，运行时、文本核心、界面契约和基础组件的
+626 个既有用例仍全部通过，通过率不变。加上新增的 9 个用例，共通过 635/635。
+这些 JDK 21 检查覆盖分支选择、通知和清理，未测量安卓帧耗时或内存用量。
+保留这些回归测试，并在下一个候选版本上复验。
+
 ## 相关文档
 
 - [状态与快照架构](https://docs.viewcompose.com/architecture/state-snapshots)
@@ -232,7 +252,7 @@ Android 应用通常通过 `viewcompose-ui-foundation` 或 `viewcompose-host-and
 Composition 现在强制执行 Owner Thread、终态释放与 Callback Re-entry 边界。Remember 激活失败
 可重试；显式 Keyed Sibling 会作为完整 Scope 移动，重复有效身份则快速失败。
 
-## 最终运行时验证
+## `6f31f806` 的早期运行时验证
 
 最终候选增加了一个终态上下文回归：即使在 `enter()` 内调用 `apply()`，全局通知也在已提交的全局
 视图中执行。返回后恢复调用方上下文，已提交快照仍禁止继续读写。新增用例先失败，隔离通知上下文后通过。

@@ -51,6 +51,7 @@ open class Snapshot internal constructor(
     internal var inheritedValues: Map<SnapshotStateObject, SnapshotPendingValue> = emptyMap(),
 ) : AutoCloseable {
     private val disposed = AtomicBoolean(false)
+    internal var derivedReads: SnapshotDerivedReads? = null
 
     /**
      * Runs [block] with this snapshot as the current read context on the calling thread.
@@ -64,10 +65,7 @@ open class Snapshot internal constructor(
      * @return the value returned by [block]
      * @throws IllegalStateException if this snapshot has already been disposed
      */
-    fun <R> enter(block: () -> R): R {
-        ensureActive()
-        return SnapshotRuntime.enterSnapshot(this, block)
-    }
+    fun <R> enter(block: () -> R): R = SnapshotRuntime.enterSnapshot(this, block)
 
     /** Releases this snapshot when used through [AutoCloseable]. */
     override fun close() {
@@ -81,6 +79,7 @@ open class Snapshot internal constructor(
      */
     open fun dispose() {
         if (disposed.compareAndSet(false, true)) {
+            derivedReads = null
             inheritedValues = emptyMap()
             SnapshotRuntime.disposeSnapshot(readId)
         }
@@ -133,7 +132,8 @@ open class Snapshot internal constructor(
          *
          * When called inside a mutable snapshot, the transaction applies to the parent buffer;
          * otherwise it applies to global state. If [block] throws, no apply is attempted. The
-         * temporary snapshot is disposed in every outcome.
+         * temporary snapshot is disposed in every outcome. If a mutation policy throws during
+         * apply, none of the transaction's writes reach the parent or global state.
          * After publication, all affected observations are attempted. If notification throws, the
          * writes remain committed and the first callback failure is rethrown with later failures
          * suppressed; callers must not retry the transaction as though its writes were abandoned.
@@ -189,7 +189,8 @@ class MutableSnapshot internal constructor(
      *
      * The operation is atomic: a [SnapshotApplyResult.Failure] leaves the destination unchanged and
      * allows the caller to adjust or retry the active snapshot. A successful result, including an
-     * empty apply, prevents any subsequent apply call.
+     * empty apply, prevents any subsequent apply call. If a mutation policy throws before
+     * publication, the destination is unchanged and this snapshot remains active.
      * Publication makes the snapshot terminal before invalidation callbacks run. Every affected
      * observation is attempted; the first callback failure is rethrown with later failures
      * suppressed, without rolling back committed writes. A failed notification is not a retryable

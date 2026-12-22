@@ -77,22 +77,16 @@ internal class MutableStateImpl<T>(
         )
     }
 
-    override fun commitAny(
+    override fun installRecord(
         snapshotId: Int,
         value: Any?,
-    ): Boolean = synchronized(recordLock) {
+    ) = synchronized(recordLock) {
         @Suppress("UNCHECKED_CAST")
-        val next = value as T
-        val applied = head.value
-        if (policy.equivalent(applied, next)) {
-            return@synchronized false
-        }
         head = StateRecord(
             snapshotId = snapshotId,
-            value = next,
+            value = value as T,
             next = head,
         )
-        true
     }
 
     override fun pruneRecords(minActiveReadId: Int?): Boolean = synchronized(recordLock) {

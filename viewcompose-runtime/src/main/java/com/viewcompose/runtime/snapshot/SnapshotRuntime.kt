@@ -16,6 +16,8 @@ import java.util.WeakHashMap
 internal object SnapshotRuntime {
     private sealed interface ApplyValue {
         data class Resolved(
+            val state: SnapshotStateObject,
+            val destination: Any?,
             val value: Any?,
         ) : ApplyValue
 
@@ -108,20 +110,17 @@ internal object SnapshotRuntime {
         }
     }
 
-    /** Identifies a frozen read view and its local mutations without aliasing sibling snapshots. */
-    fun currentReadToken(): Long {
+    /** The active read view, including any local writes, or null for unpinned global reads. */
+    fun currentReadSnapshot(): Snapshot? {
         val snapshot = contextStack.get()?.peekLast()?.snapshot
         snapshot?.ensureActive()
-        val identity = snapshot?.tokenId ?: currentGlobalId()
-        val version = (snapshot as? MutableSnapshot)?.localWriteVersion ?: 0
-        return (identity.toLong() shl 32) or (version.toLong() and 0xFFFFFFFFL)
+        return snapshot
     }
 
     /** Reads state from local writes, the frozen inherited view, or pinned global history. */
     fun readStateValue(state: SnapshotStateObject): Any? {
-        val snapshot = contextStack.get()?.peekLast()?.snapshot
+        val snapshot = currentReadSnapshot()
         if (snapshot != null) {
-            snapshot.ensureActive()
             readPendingValue(snapshot, state)?.let { return it.value }
         }
         return state.readAny(currentReadId())
@@ -178,7 +177,7 @@ internal object SnapshotRuntime {
         val parent = snapshot.parent ?: return SnapshotApplyResult.Success
         parent.ensureActive()
         var conflicts = 0
-        val mergedWrites = LinkedHashMap<SnapshotStateObject, Any?>()
+        val mergedWrites = mutableListOf<ApplyValue.Resolved>()
         for ((state, pending) in snapshot.writes) {
             val baseline = snapshot.inheritedValues[state]
             val previousValue = if (baseline != null) baseline.value else state.readAny(snapshot.readId)
@@ -196,14 +195,15 @@ internal object SnapshotRuntime {
                     continue
                 }
 
-                is ApplyValue.Resolved -> mergedWrites[state] = resolved.value
+                is ApplyValue.Resolved -> mergedWrites += resolved
             }
         }
         if (conflicts > 0) {
             return SnapshotApplyResult.Failure(conflictCount = conflicts)
         }
-        for ((state, resolved) in mergedWrites) {
-            writeInMutableSnapshot(parent, state, resolved)
+        discardEquivalentWrites(mergedWrites)
+        for (write in mergedWrites) {
+            bufferChange(parent, write.state, write.value)
         }
         snapshot.applied = true
         return SnapshotApplyResult.Success
@@ -212,8 +212,7 @@ internal object SnapshotRuntime {
     /** Commits root writes to a new global version and invalidates observers outside the lock. */
     private fun applyToGlobal(snapshot: MutableSnapshot): SnapshotApplyResult {
         var conflicts = 0
-        val resolvedWrites = LinkedHashMap<SnapshotStateObject, Any?>()
-        val changedStates = mutableListOf<SnapshotStateObject>()
+        val resolvedWrites = mutableListOf<ApplyValue.Resolved>()
         val invalidations = LinkedHashSet<Observation>()
         synchronized(runtimeLock) {
             val appliedGlobalId = globalSnapshotId
@@ -233,27 +232,26 @@ internal object SnapshotRuntime {
                         continue
                     }
 
-                    is ApplyValue.Resolved -> resolvedWrites[state] = resolved.value
+                    is ApplyValue.Resolved -> resolvedWrites += resolved
                 }
             }
             if (conflicts > 0) {
                 return SnapshotApplyResult.Failure(conflictCount = conflicts)
             }
+            discardEquivalentWrites(resolvedWrites)
             if (resolvedWrites.isEmpty()) {
                 snapshot.applied = true
                 return SnapshotApplyResult.Success
             }
             val commitId = nextSnapshotId++
-            for ((state, resolved) in resolvedWrites) {
-                if (state.commitAny(commitId, resolved)) {
-                    changedStates += state
-                }
+            for (write in resolvedWrites) {
+                write.state.installRecord(commitId, write.value)
             }
             globalSnapshotId = commitId
             snapshot.applied = true
-            changedStates.forEach { state ->
-                invalidations += state.snapshotObservers()
-                trackStateForPruningLocked(state)
+            resolvedWrites.forEach { write ->
+                invalidations += write.state.snapshotObservers()
+                trackStateForPruningLocked(write.state)
             }
         }
         // Callbacks observe the published global view even if apply was invoked inside enter.
@@ -286,7 +284,7 @@ internal object SnapshotRuntime {
         hasConcurrentChange: Boolean,
     ): ApplyValue {
         if (!hasConcurrentChange) {
-            return ApplyValue.Resolved(currentValue)
+            return ApplyValue.Resolved(state, appliedValue, currentValue)
         }
         val merged = state.mergeAny(
             previous = previousValue,
@@ -294,10 +292,16 @@ internal object SnapshotRuntime {
             applied = appliedValue,
         )
         return if (merged != null) {
-            ApplyValue.Resolved(merged)
+            ApplyValue.Resolved(state, appliedValue, merged)
         } else {
             ApplyValue.Conflict
         }
+    }
+
+    // Finish every user policy call after conflict resolution and before the first destination
+    // change. Even an unpublished history record becomes readable on a later global commit.
+    private fun discardEquivalentWrites(writes: MutableList<ApplyValue.Resolved>) {
+        writes.removeAll { it.state.equivalentAny(it.destination, it.value) }
     }
 
     /** Writes into a mutable buffer; an equivalent value does not advance its local version. */
@@ -311,7 +315,16 @@ internal object SnapshotRuntime {
         if (state.equivalentAny(current, value)) {
             return
         }
+        bufferChange(snapshot, state, value)
+    }
+
+    private fun bufferChange(
+        snapshot: MutableSnapshot,
+        state: SnapshotStateObject,
+        value: Any?,
+    ) {
         snapshot.localWriteVersion += 1
+        snapshot.derivedReads = null
         snapshot.writes[state] = SnapshotPendingValue(
             value,
             (snapshot.tokenId.toLong() shl 32) or (snapshot.localWriteVersion.toLong() and 0xFFFFFFFFL),
