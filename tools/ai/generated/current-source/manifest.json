@@ -1,5 +1,5 @@
 {
-  "bundleFingerprint": "ae92c211910168f15cd04704e072b89674e97b154199dc893a1ca0add4ae9a55",
+  "bundleFingerprint": "971084ed2e6b4fc97445cee421b66a082f2d55f1de5d3ce0d3448b8501da6bc4",
   "counts": {
     "artifacts": 31,
     "capabilities": 85,
@@ -25,7 +25,7 @@
       "bytes": 1104540,
       "mediaType": "application/x-ndjson",
       "path": "public-imports.jsonl",
-      "sha256": "e589da60a9eb8852c49cc6fb6f3f56a154a8351de8eedf8e0d86d42d9e2bd104"
+      "sha256": "affe9860e06200f649ab403324fe9fd27a0180a7aa67a53017a88570c645a139"
     },
     {
       "bytes": 903847,
@@ -49,23 +49,23 @@
       "bytes": 2646,
       "mediaType": "text/plain",
       "path": "llms.txt",
-      "sha256": "243305bdbc7c9c3e0e0c598daa056d0e346c9471f5306b7a20eb1f6d903c56af"
+      "sha256": "76c6b02ee2994194554c8250fc1df10b311d182b34e1971e05ea3a067b5648eb"
     },
     {
       "bytes": 177377,
       "mediaType": "text/plain",
       "path": "llms-full.txt",
-      "sha256": "343a7ac4e2887c838102d029187a6e30e1f3008852be7a7eead2a9eba664d843"
+      "sha256": "871d689ef15fd6f24458150d34679b751c4088872b87494c5ea71ccc111fafca"
     }
   ],
   "framework": {
-    "identity": "048b63af03ca51d8f44a042fc7b26d9bae85ed01",
+    "identity": "e081b2277e5e924d5ad0df5ce5c792de8abee0af",
     "versionLane": "current-source"
   },
   "generatorVersion": "1.0.0+d54ab2e08414",
   "schemaVersion": 1,
   "source": {
     "capabilityFingerprint": "2cbabcbd18d825fb03d2c42d32f61fff6f19925e1f95a0343a4421f67f6a85cb",
-    "revision": "048b63af03ca51d8f44a042fc7b26d9bae85ed01"
+    "revision": "e081b2277e5e924d5ad0df5ce5c792de8abee0af"
   }
 }
