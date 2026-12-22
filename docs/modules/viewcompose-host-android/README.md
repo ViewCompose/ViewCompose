@@ -312,6 +312,21 @@ passed twice. `RootHostRecoveryTest` checks parent identity, tags, successful re
 release and rejection after insertion. Keep these checks when changing root ownership. This
 exercise did not inject a shadow backend failure or measure draw timing.
 
+## Android window checks in the current checkout
+
+`AndroidInputWindowTest` runs in a test-only Activity. On a Xiaomi Mi 6 (API 28), saving
+after an interrupted IME batch and retaining a virtual child under a role both failed on
+`d2c72bd0` with the test harness added. Both passed after the fixes (0/2 to 2/2, up 100
+percentage points, **improved**). The baseline stopped at the first failed assertion in
+each case. Later assertions have no device baseline.
+
+At `79a170e2`, two runs each passed 3/3 cases. They also checked rejected insertions,
+read-only composition cleanup, and retained widgets under a supplied density change.
+System automation found and clicked the virtual child before, during and after the role.
+These checks use direct input calls and native hints. Repeat on API 24 and target API 36
+with a real keyboard, TalkBack and, where supported, an autofill service before claiming
+service interoperability.
+
 ## Related documentation
 
 - [Five-layer architecture](../../architecture/decisions/0002-five-layer-runtime-module-architecture.md)

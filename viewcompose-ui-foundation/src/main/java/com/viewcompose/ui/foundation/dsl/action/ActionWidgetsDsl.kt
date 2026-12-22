@@ -221,12 +221,13 @@ fun UiTreeBuilder.SegmentedControl(
     key: Any? = null,
     modifier: Modifier = Modifier,
 ) {
+    val snapshot = items.toList()
     val appearance = SegmentedControlDefaults.resolve(size, enabled, overrides)
     emit(
         type = NodeType.SegmentedControl,
         key = key,
         spec = SegmentedControlNodeProps(
-            items = items,
+            items = snapshot,
             selectedIndex = selectedIndex,
             onSelectionChange = onSelectionChange,
             enabled = enabled,
@@ -251,7 +252,7 @@ fun UiTreeBuilder.SegmentedControl(
             .semantics {
                 collectionInfo = SemanticsCollectionInfo(
                     rowCount = 1,
-                    columnCount = items.size,
+                    columnCount = snapshot.size,
                     selectionMode = SemanticsCollectionSelectionMode.Single,
                 )
             }

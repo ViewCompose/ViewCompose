@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "summary": "Finish interrupted editor batches, prevent rejected input fallback, preserve native accessibility delegates, and render retained components from captured density and collection snapshots.",
+  "changes": [
+    {
+      "artifact": "viewcompose-renderer-android",
+      "impact": "fix"
+    },
+    {
+      "artifact": "viewcompose-ui-foundation",
+      "impact": "fix"
+    }
+  ],
+  "ignored": [
+    {
+      "artifact": "viewcompose-host-android",
+      "reason": "The Android test runner, its dependencies and isolated test Activity exercise the existing host. No production code, consumer dependencies, public API or publication metadata change."
+    }
+  ]
+}

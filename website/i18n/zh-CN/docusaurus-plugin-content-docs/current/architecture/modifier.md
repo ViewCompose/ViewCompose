@@ -1,6 +1,6 @@
 ---
 translation_source: architecture/modifier.md
-translation_source_hash: e72da34b0855514655e6650719b1788317368e763ed62b466672885edce9389f
+translation_source_hash: 429f044acf7d67bc62ab3772470b809bb1f9211249c394303d5b896cfba4df10
 translation_status: current
 ---
 
@@ -82,6 +82,12 @@ UI Contract 拥有 Renderer-neutral 阴影层和顺序；Android Renderer 拥有
 
 应用与后端细节参见[高级阴影指南](../guides/shadows.md)和
 [Shadow Android 模块手册](../modules/viewcompose-shadow-android/README.md)。
+
+### 3.5 原生无障碍代理
+
+角色为宿主节点补充语义。虚拟节点提供者、动作、事件填充与发送，以及是否允许子节点发送事件，
+均由原代理决定。原代理返回空提供者或拒绝请求时应保留该结果。移除角色后恢复原代理。
+变更前、期间及移除后都要检查虚拟子节点，包括通过系统节点树分发动作。
 
 ## 4. 生成式能力所有权
 

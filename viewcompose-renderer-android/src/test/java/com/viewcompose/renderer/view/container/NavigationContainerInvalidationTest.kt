@@ -1,5 +1,6 @@
 package com.viewcompose.renderer.view.container
 
+import com.viewcompose.ui.unit.UiDensity
 import com.viewcompose.ui.unit.sp
 
 import com.viewcompose.ui.unit.dp
@@ -339,6 +340,7 @@ class NavigationContainerInvalidationTest {
         unselectedStateLayerColor: Int = 0x22000000,
     ) {
         view.bind(
+            density = UiDensity(1f, 1f),
             items = items,
             selectedIndex = selectedIndex,
             onItemSelected = onItemSelected,

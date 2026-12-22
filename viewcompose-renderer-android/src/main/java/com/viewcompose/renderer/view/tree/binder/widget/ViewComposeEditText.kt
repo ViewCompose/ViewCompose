@@ -2,6 +2,7 @@ package com.viewcompose.renderer.view.tree
 
 import android.content.Context
 import android.graphics.Rect
+import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
 import android.util.AttributeSet
@@ -11,7 +12,10 @@ import android.view.inputmethod.CompletionInfo
 import android.view.inputmethod.CorrectionInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputConnectionWrapper
+import android.view.inputmethod.InputContentInfo
 import android.view.inputmethod.InputMethodManager
+import android.view.inputmethod.TextAttribute
+import androidx.annotation.RequiresApi
 import androidx.appcompat.widget.AppCompatEditText
 import androidx.core.view.ContentInfoCompat
 import androidx.core.view.ViewCompat
@@ -56,7 +60,8 @@ internal class ViewComposeEditText @JvmOverloads constructor(
     }
 
     override fun onCreateInputConnection(outAttrs: android.view.inputmethod.EditorInfo): InputConnection? {
-        if (readOnlyMode) return null
+        initializedController?.closeConnection()
+        if (readOnlyMode || !isEnabled) return null
         initializedController?.configureEditorInfo(outAttrs)
         val connection = super.onCreateInputConnection(outAttrs) ?: return null
         val receiveContentConnection = InputConnectionCompat.createWrapper(
@@ -67,6 +72,13 @@ internal class ViewComposeEditText @JvmOverloads constructor(
         return initializedController?.wrapInputConnection(receiveContentConnection)
             ?: receiveContentConnection
     }
+
+    // The listener has already made the insertion decision. Neither AppCompat (through API
+    // 30) nor TextView (API 31+) may coerce the remaining unsupported items into editor text.
+    override fun onReceiveContent(payload: ContentInfoCompat): ContentInfoCompat = payload
+
+    @RequiresApi(31)
+    override fun onReceiveContent(payload: android.view.ContentInfo): android.view.ContentInfo = payload
 
     override fun onCheckIsTextEditor(): Boolean {
         return !readOnlyMode && super.onCheckIsTextEditor()
@@ -138,6 +150,7 @@ internal class ViewComposeEditText @JvmOverloads constructor(
     }
 
     override fun onDetachedFromWindow() {
+        initializedController?.closeConnection()
         visibilityCoordinator?.deactivate(this)
         visibilityCoordinator = null
         super.onDetachedFromWindow()
@@ -166,7 +179,7 @@ internal class AndroidTextFieldController(
     private var installedMimeTypes: Set<String>? = null
     private var applyingFrameworkValue: Boolean = false
     private var inputMutationDepth: Int = 0
-    private var batchEditDepth: Int = 0
+    private var activeConnection: ObservingInputConnection? = null
     private var pendingInputSync: Boolean = false
 
     private val textWatcher = object : TextWatcher {
@@ -196,7 +209,25 @@ internal class AndroidTextFieldController(
         }
     }
 
-    fun bind(spec: InputViewBinder.TextFieldSpec) {
+    fun bind(spec: InputViewBinder.TextFieldSpec, configure: () -> Unit = {}) {
+        val sameOwner = state === spec.state
+        val preserveBatch = sameOwner && pendingInputSync && activeConnection?.batchStart == spec.value
+        val replacingValue = sameOwner && inBatch && activeConnection?.batchStart != spec.value
+        val retire = !sameOwner || spec.readOnly || !spec.enabled
+        val finishesComposition = sameOwner && activeConnection != null &&
+            spec.value.composition != null && spec.state.value == spec.value && !replacingValue
+        if (retire) {
+            if (replacingValue) pendingInputSync = false
+            closeConnection()
+        }
+        // A close can publish a newer value than the snapshot that requested read-only mode.
+        val value = if (retire && (preserveBatch || finishesComposition)) spec.state.value else spec.value
+        applyingFrameworkValue = true
+        try {
+            configure()
+        } finally {
+            applyingFrameworkValue = false
+        }
         state = spec.state
         inputTransformation = spec.inputTransformation
         onKeyboardAction = spec.onKeyboardAction
@@ -205,9 +236,13 @@ internal class AndroidTextFieldController(
         receiveContent = spec.receiveContent
         readOnly = spec.readOnly
         installReceiveContentListener(spec.receiveContent)
-        if (InputViewBinder.readTextFieldValue(view) != spec.value) {
-            applyFrameworkValue(spec.value)
+        // A style-only rebind must not replace an unpublished IME batch with its starting value.
+        if (preserveBatch && !retire) return
+        if (replacingValue) {
+            pendingInputSync = false
+            activeConnection?.batchStart = value
         }
+        if (InputViewBinder.readTextFieldValue(view) != value) applyFrameworkValue(value)
     }
 
     fun updateEditorConfiguration(
@@ -216,6 +251,7 @@ internal class AndroidTextFieldController(
     ) {
         val changed = view.inputType != inputType || view.imeOptions != editorOptions
         if (!changed) return
+        val wasApplying = applyingFrameworkValue
         applyingFrameworkValue = true
         try {
             if (view.inputType != inputType) {
@@ -225,7 +261,7 @@ internal class AndroidTextFieldController(
                 view.imeOptions = editorOptions
             }
         } finally {
-            applyingFrameworkValue = false
+            applyingFrameworkValue = wasApplying
         }
         if (view.isFocused) {
             (view.context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)
@@ -245,7 +281,7 @@ internal class AndroidTextFieldController(
         return ObservingInputConnection(
             target = connection,
             controller = this,
-        )
+        ).also { activeConnection = it }
     }
 
     fun configureEditorInfo(editorInfo: android.view.inputmethod.EditorInfo) {
@@ -255,9 +291,16 @@ internal class AndroidTextFieldController(
         )
     }
 
+    fun closeConnection() {
+        activeConnection?.closeConnection()
+    }
+
+    private val inBatch: Boolean
+        get() = activeConnection?.inBatch == true
+
     private fun requestInputSync() {
         if (applyingFrameworkValue || state == null) return
-        if (inputMutationDepth > 0 || batchEditDepth > 0) {
+        if (inputMutationDepth > 0 || inBatch) {
             pendingInputSync = true
             return
         }
@@ -299,24 +342,27 @@ internal class AndroidTextFieldController(
 
     private fun handleReceiveContent(payload: ContentInfoCompat): ContentInfoCompat? {
         val currentState = state ?: return payload
-        if (readOnly || !view.isEnabled) return payload
+        if (readOnly || !view.isEnabled) {
+            // Reject insertable items without resolving URIs or invoking application callbacks.
+            val handled = (0 until payload.clip.itemCount).filterTo(mutableSetOf()) { index ->
+                AndroidTextDocumentAdapter.isInsertable(payload.clip.getItemAt(index))
+            }
+            return AndroidTextDocumentAdapter.remainingContent(payload, handled)
+        }
         val converted = AndroidTextDocumentAdapter.convertContent(
             context = view.context,
             payload = payload,
         )
         val receivedDocument = converted.document ?: return payload
-        val transformed = receiveContent.transformation?.transform(
+        val transformation = receiveContent.transformation
+        val transformed = if (transformation == null) receivedDocument else transformation.transform(
             ReceivedContent(
                 document = receivedDocument,
                 source = converted.source,
                 mimeTypes = converted.mimeTypes,
                 platformItemCount = converted.platformItemCount,
             ),
-        ) ?: if (receiveContent.transformation == null) {
-            receivedDocument
-        } else {
-            return payload
-        }
+        ) ?: return AndroidTextDocumentAdapter.remainingContent(payload, converted.consumedIndices)
         val current = currentState.value
         val insertionStart = current.selection.min
         val nextDocument = current.document.replace(
@@ -339,107 +385,162 @@ internal class AndroidTextFieldController(
         )
     }
 
-    private inline fun <T> inputMutation(block: () -> T): T {
-        inputMutationDepth += 1
-        pendingInputSync = true
-        return try {
-            block()
-        } finally {
-            inputMutationDepth -= 1
-            if (inputMutationDepth == 0 && batchEditDepth == 0) {
-                syncFromView()
-            }
-        }
-    }
-
-    private fun beginBatchEdit() {
-        batchEditDepth += 1
-    }
-
-    private fun endBatchEdit() {
-        batchEditDepth = (batchEditDepth - 1).coerceAtLeast(0)
-        if (batchEditDepth == 0 && pendingInputSync) {
-            syncFromView()
-        }
+    private fun flushPendingInput() {
+        if (pendingInputSync && inputMutationDepth == 0 && !inBatch) syncFromView()
     }
 
     private class ObservingInputConnection(
         target: InputConnection,
         private val controller: AndroidTextFieldController,
     ) : InputConnectionWrapper(target, false) {
+        private var batchDepth = 0
+        var batchStart: TextFieldValue? = null
+        val inBatch: Boolean get() = batchDepth > 0
+        private val current: Boolean get() = controller.activeConnection === this
+
         override fun beginBatchEdit(): Boolean {
-            controller.beginBatchEdit()
-            val accepted = super.beginBatchEdit()
-            if (!accepted) {
-                controller.endBatchEdit()
+            if (!current) return false
+            if (!inBatch) batchStart = controller.state?.value
+            batchDepth++
+            var accepted = false
+            try {
+                accepted = super.beginBatchEdit()
+                return accepted
+            } finally {
+                if (!accepted) finishBatch()
             }
-            return accepted
         }
 
         override fun endBatchEdit(): Boolean {
+            if (!current || !inBatch) return false
             return try {
                 super.endBatchEdit()
             } finally {
-                controller.endBatchEdit()
+                finishBatch()
             }
         }
+
+        private fun finishBatch() {
+            batchDepth--
+            if (!inBatch) batchStart = null
+            if (current) controller.flushPendingInput()
+        }
+
+        override fun closeConnection() {
+            if (!current) return
+            // The platform finishes composition and unwinds its own nested batches on close.
+            // Defer publication until those callbacks have finished, even for an unbalanced IME.
+            controller.activeConnection = null
+            controller.inputMutationDepth++
+            try {
+                super.closeConnection()
+            } finally {
+                controller.inputMutationDepth--
+                if (controller.state?.composition != null) controller.pendingInputSync = true
+                controller.flushPendingInput()
+            }
+        }
+
+        private inline fun mutate(block: () -> Boolean): Boolean {
+            if (!current) return false
+            controller.inputMutationDepth++
+            controller.pendingInputSync = true
+            return try {
+                block()
+            } finally {
+                controller.inputMutationDepth--
+                controller.flushPendingInput()
+            }
+        }
+
+        @RequiresApi(33)
+        override fun commitText(text: CharSequence, newCursorPosition: Int, textAttribute: TextAttribute?) =
+            mutate { super.commitText(text, newCursorPosition, textAttribute) }
+
+        @RequiresApi(33)
+        override fun setComposingText(text: CharSequence, newCursorPosition: Int, textAttribute: TextAttribute?) =
+            mutate { super.setComposingText(text, newCursorPosition, textAttribute) }
+
+        @RequiresApi(33)
+        override fun setComposingRegion(start: Int, end: Int, textAttribute: TextAttribute?) =
+            mutate { super.setComposingRegion(start, end, textAttribute) }
+
+        @RequiresApi(34)
+        override fun replaceText(
+            start: Int,
+            end: Int,
+            text: CharSequence,
+            newCursorPosition: Int,
+            textAttribute: TextAttribute?,
+        ) = mutate { super.replaceText(start, end, text, newCursorPosition, textAttribute) }
+
+        @RequiresApi(25)
+        override fun commitContent(inputContentInfo: InputContentInfo, flags: Int, opts: Bundle?): Boolean =
+            current && super.commitContent(inputContentInfo, flags, opts)
+
+        override fun performPrivateCommand(action: String?, data: Bundle?): Boolean =
+            current && super.performPrivateCommand(action, data)
+
+        override fun performContextMenuAction(id: Int): Boolean = current && super.performContextMenuAction(id)
+
+        override fun performEditorAction(editorAction: Int): Boolean = current && super.performEditorAction(editorAction)
 
         override fun commitText(
             text: CharSequence?,
             newCursorPosition: Int,
-        ): Boolean = controller.inputMutation {
+        ): Boolean = mutate {
             super.commitText(text, newCursorPosition)
         }
 
         override fun setComposingText(
             text: CharSequence?,
             newCursorPosition: Int,
-        ): Boolean = controller.inputMutation {
+        ): Boolean = mutate {
             super.setComposingText(text, newCursorPosition)
         }
 
         override fun setComposingRegion(
             start: Int,
             end: Int,
-        ): Boolean = controller.inputMutation {
+        ): Boolean = mutate {
             super.setComposingRegion(start, end)
         }
 
-        override fun finishComposingText(): Boolean = controller.inputMutation {
+        override fun finishComposingText(): Boolean = mutate {
             super.finishComposingText()
         }
 
         override fun setSelection(
             start: Int,
             end: Int,
-        ): Boolean = controller.inputMutation {
+        ): Boolean = mutate {
             super.setSelection(start, end)
         }
 
         override fun deleteSurroundingText(
             beforeLength: Int,
             afterLength: Int,
-        ): Boolean = controller.inputMutation {
+        ): Boolean = mutate {
             super.deleteSurroundingText(beforeLength, afterLength)
         }
 
         override fun deleteSurroundingTextInCodePoints(
             beforeLength: Int,
             afterLength: Int,
-        ): Boolean = controller.inputMutation {
+        ): Boolean = mutate {
             super.deleteSurroundingTextInCodePoints(beforeLength, afterLength)
         }
 
-        override fun commitCompletion(text: CompletionInfo?): Boolean = controller.inputMutation {
+        override fun commitCompletion(text: CompletionInfo?): Boolean = mutate {
             super.commitCompletion(text)
         }
 
         override fun commitCorrection(correctionInfo: CorrectionInfo): Boolean =
-            controller.inputMutation {
+            mutate {
                 super.commitCorrection(correctionInfo)
             }
 
-        override fun sendKeyEvent(event: KeyEvent): Boolean = controller.inputMutation {
+        override fun sendKeyEvent(event: KeyEvent): Boolean = mutate {
             super.sendKeyEvent(event)
         }
     }

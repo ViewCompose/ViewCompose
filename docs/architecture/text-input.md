@@ -101,6 +101,12 @@ The native View continues to own glyph shaping, bidi, line breaking, cursor and 
 hardware keyboard input, spell checking, autofill, accessibility text traversal, and stylus
 handwriting.
 
+Each connection owns its batch depth. Close or replacement retires it before native
+cleanup, finishes composition and publishes pending input to the old state once.
+A style-only rebind preserves a pending batch. An explicit replacement value wins over
+unpublished input. Becoming read-only or disabled must not reapply the pre-close composing
+range. Saving after close sees the accepted document, selection and no active composition.
+
 ## 5. Receive Content and rich display
 
 Clipboard paste, drag/drop, IME `commitContent`, and application

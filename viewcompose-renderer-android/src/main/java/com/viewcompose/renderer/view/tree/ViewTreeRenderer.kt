@@ -75,12 +75,12 @@ object ViewTreeRenderer {
     /**
      * Reconciles [nodes] into [container] and commits one new mounted-tree snapshot.
      *
-     * Preparation failure triggers best-effort restoration. Recovery errors are suppressed on the
-     * original exception. After structural commit, [RenderTreeResult.commitEffects] contains
-     * native work for the owner to dispatch once after composition commit. [onReconcile] observes
-     * this same result. Its failure is appended to [RenderTreeResult.commitFailures] before return
-     * without rolling back the tree or dispatching work. Read the final list after this call.
-     *
+     * Preparation attempts rollback and suppresses recovery errors on the original failure.
+     * Dispatch [RenderTreeResult.commitEffects] once after composition commit. [onReconcile] sees
+     * the same result. Its errors join [RenderTreeResult.commitFailures] without rollback or dispatch.
+     * Android retires replaced editors' connections and blocks rejected content from native insertion.
+     * Roles retain accessibility providers and events. Reused navigation items use node density.
+     * @sample com.viewcompose.renderer.samples.androidEditorAndRoleSample
      * @sample com.viewcompose.renderer.samples.renderIntoViewGroupSample
      * @sample com.viewcompose.renderer.samples.reconcileObserverSample
      * @param container exclusive ViewGroup host for this mounted tree

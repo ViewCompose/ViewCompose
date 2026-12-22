@@ -30,50 +30,51 @@ internal object InputNodePatchApplier {
         val previous = patch.previous
         val next = patch.next
         val nextSpec = InputViewBinder.readTextFieldSpec(next)
-        if (previous.placeholder != next.placeholder) {
-            view.hint = next.placeholder
+        view.textController.bind(nextSpec) {
+            if (previous.placeholder != next.placeholder) {
+                view.hint = next.placeholder
+            }
+            if (previous.enabled != next.enabled) {
+                view.isEnabled = next.enabled
+            }
+            if (previous.singleLine != next.singleLine) {
+                view.isSingleLine = next.singleLine
+            }
+            if (
+                previous.singleLine != next.singleLine ||
+                previous.minLines != next.minLines
+            ) {
+                view.minLines = if (next.singleLine) 1 else next.minLines
+            }
+            if (
+                previous.singleLine != next.singleLine ||
+                previous.maxLines != next.maxLines
+            ) {
+                view.maxLines = if (next.singleLine) 1 else next.maxLines
+            }
+            if (
+                previous.keyboardOptions != next.keyboardOptions ||
+                previous.singleLine != next.singleLine
+            ) {
+                // textController owns editor configuration so native state cannot diverge from TextFieldState.
+                view.textController.updateEditorConfiguration(
+                    inputType = nextSpec.inputType,
+                    editorOptions = nextSpec.editorOptions,
+                )
+            }
+            if (previous.hintColor != next.hintColor) {
+                view.setHintTextColor(next.hintColor)
+            }
+            if (previous.cursorColor != next.cursorColor && next.cursorColor != 0) {
+                InputViewBinder.applyCursorColor(view, next.cursorColor)
+            }
+            if (previous.readOnly != next.readOnly) {
+                InputViewBinder.applyReadOnly(view, next.readOnly)
+            }
+            if (previous.autofillHints != next.autofillHints) {
+                InputViewBinder.applyAutofillHints(view, next.autofillHints)
+            }
         }
-        if (previous.enabled != next.enabled) {
-            view.isEnabled = next.enabled
-        }
-        if (previous.singleLine != next.singleLine) {
-            view.isSingleLine = next.singleLine
-        }
-        if (
-            previous.singleLine != next.singleLine ||
-            previous.minLines != next.minLines
-        ) {
-            view.minLines = if (next.singleLine) 1 else next.minLines
-        }
-        if (
-            previous.singleLine != next.singleLine ||
-            previous.maxLines != next.maxLines
-        ) {
-            view.maxLines = if (next.singleLine) 1 else next.maxLines
-        }
-        if (
-            previous.keyboardOptions != next.keyboardOptions ||
-            previous.singleLine != next.singleLine
-        ) {
-            // textController owns editor configuration so native state cannot diverge from TextFieldState.
-            view.textController.updateEditorConfiguration(
-                inputType = nextSpec.inputType,
-                editorOptions = nextSpec.editorOptions,
-            )
-        }
-        if (previous.hintColor != next.hintColor) {
-            view.setHintTextColor(next.hintColor)
-        }
-        if (previous.cursorColor != next.cursorColor && next.cursorColor != 0) {
-            InputViewBinder.applyCursorColor(view, next.cursorColor)
-        }
-        if (previous.readOnly != next.readOnly) {
-            InputViewBinder.applyReadOnly(view, next.readOnly)
-        }
-        if (previous.autofillHints != next.autofillHints) {
-            InputViewBinder.applyAutofillHints(view, next.autofillHints)
-        }
-        view.textController.bind(nextSpec)
         if (hasTextAppearanceChange(previous, next)) {
             ContentViewBinder.applyTextAppearance(
                 view = view,

@@ -1,0 +1,72 @@
+{
+  "schema_version": 2,
+  "impact_id": "impact.android-input-and-components-editor",
+  "change": "changed",
+  "breaking": false,
+  "artifact": "viewcompose-ui-foundation",
+  "symbol_id": "com.viewcompose.ui.foundation.UiTreeBuilder.BasicTextField",
+  "capability_id": "text.input",
+  "q_level": "Q3",
+  "contract_fields": [
+    "behavior",
+    "inputs",
+    "outputs",
+    "state",
+    "lifecycle",
+    "concurrency",
+    "callbacks",
+    "failure",
+    "android",
+    "performance",
+    "compatibility"
+  ],
+  "documentation": {
+    "kdoc": {
+      "status": "updated",
+      "targets": [
+        "com.viewcompose.ui.foundation.samples.basicTextFieldStyleSample"
+      ]
+    },
+    "module": {
+      "status": "updated",
+      "targets": [
+        "module.viewcompose-ui-foundation"
+      ]
+    },
+    "sample": {
+      "status": "updated",
+      "targets": [
+        "com.viewcompose.ui.foundation.samples.basicTextFieldStyleSample"
+      ]
+    },
+    "reference": {
+      "status": "not-applicable",
+      "rationale": "The DSL declaration, public signature and reference route are unchanged. The existing @sample link points to the updated contract example."
+    },
+    "architecture": {
+      "status": "updated",
+      "targets": [
+        "architecture.text-input-runtime",
+        "architecture.node-spec"
+      ]
+    },
+    "tutorial": {
+      "status": "not-applicable",
+      "rationale": "Existing tutorials use stable declarations. The new failure and mutation checks belong to the owning suites and compiled examples."
+    },
+    "guide": {
+      "status": "updated",
+      "targets": [
+        "guide.text-input-rich-text"
+      ]
+    },
+    "migration": {
+      "status": "not-applicable",
+      "rationale": "The correction preserves signatures and existing ownership obligations. No source or configuration migration is required."
+    },
+    "redirect": {
+      "status": "not-applicable",
+      "rationale": "No symbol identity, package, owner, or documentation route moves."
+    }
+  }
+}

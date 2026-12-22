@@ -1,6 +1,6 @@
 ---
 translation_source: architecture/node-spec.md
-translation_source_hash: 6a2e6a7eaf838cb79f2efe16ad03686af0564a82c57238ee9c40a88371e26d9a
+translation_source_hash: 55bd1b1342d0936b2470c34c91529c65d72b9f67698c8dd2fce00afdb63852f1
 translation_status: current
 ---
 
@@ -49,6 +49,10 @@ payload 必须不可变、可按结构比较且平台无关。不能仅仅因为
 
 该分层可以避免可变 Span 与按身份比较的平台值导致未变化的 VNode 被误判为变化，或变化后的
 值因错误原因被判定为相等。
+
+基础组件在声明节点时保存分段选项顺序和自动填充类别。验证、集合语义、比较和绑定使用同一份快照。
+即使调用方复用可变集合，下次声明仍能识别变化。这里使用浅拷贝，条目键必须保持稳定。
+复用导航项时，内部尺寸与角标文字也要按新节点的密度和字体缩放重新计算。
 
 ## 5. 已解析 Surface 边界
 

@@ -74,6 +74,12 @@ Text follows this rule explicitly:
 This split prevents mutable spans and identity-based platform values from making an unchanged VNode
 compare differently or a changed value compare equal for the wrong reason.
 
+Foundation captures segment order and autofill categories when it declares the node.
+Validation, collection semantics, comparison and binding use that snapshot. A subsequent
+declaration can therefore detect changes even when the caller reuses the same mutable
+collection. This is a shallow copy. Item keys must stay stable. A retained navigation item
+also re-resolves internal geometry and badge text from the next node's density and font scale.
+
 ## 5. Resolved surface boundary
 
 `NodeType.Surface` pairs with `SurfaceNodeProps`, not the general `BoxNodeProps`. A design-system

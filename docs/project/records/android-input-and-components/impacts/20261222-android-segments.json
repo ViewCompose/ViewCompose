@@ -1,0 +1,67 @@
+{
+  "schema_version": 2,
+  "impact_id": "impact.android-input-and-components-segments",
+  "change": "changed",
+  "breaking": false,
+  "artifact": "viewcompose-ui-foundation",
+  "symbol_id": "com.viewcompose.ui.foundation.UiTreeBuilder.SegmentedControl",
+  "capability_id": "foundation.components",
+  "q_level": "Q3",
+  "contract_fields": [
+    "behavior",
+    "inputs",
+    "outputs",
+    "state",
+    "callbacks",
+    "failure",
+    "concurrency",
+    "performance",
+    "compatibility"
+  ],
+  "documentation": {
+    "kdoc": {
+      "status": "updated",
+      "targets": [
+        "com.viewcompose.ui.foundation.samples.stableSelectionItemIdentitySample"
+      ]
+    },
+    "module": {
+      "status": "updated",
+      "targets": [
+        "module.viewcompose-ui-foundation"
+      ]
+    },
+    "sample": {
+      "status": "updated",
+      "targets": [
+        "com.viewcompose.ui.foundation.samples.stableSelectionItemIdentitySample"
+      ]
+    },
+    "reference": {
+      "status": "not-applicable",
+      "rationale": "The DSL declaration, public signature and reference route are unchanged. The existing @sample link points to the updated contract example."
+    },
+    "architecture": {
+      "status": "updated",
+      "targets": [
+        "architecture.node-spec"
+      ]
+    },
+    "tutorial": {
+      "status": "not-applicable",
+      "rationale": "Existing tutorials use stable declarations. The new failure and mutation checks belong to the owning suites and compiled examples."
+    },
+    "guide": {
+      "status": "not-applicable",
+      "rationale": "Component invocation and installation are unchanged. The module manual and snapshot contract describe retention across renders."
+    },
+    "migration": {
+      "status": "not-applicable",
+      "rationale": "The correction preserves signatures and existing ownership obligations. No source or configuration migration is required."
+    },
+    "redirect": {
+      "status": "not-applicable",
+      "rationale": "No symbol identity, package, owner, or documentation route moves."
+    }
+  }
+}

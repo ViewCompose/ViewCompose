@@ -864,7 +864,9 @@ fun modalBottomSheetAppearanceSample() {
     check(overlayStore.currentRequests().size == 1)
 }
 
+/** [BasicTextField] copies autofill categories at declaration, before the caller can reuse its set. */
 fun basicTextFieldStyleSample() {
+    val categories = mutableSetOf(com.viewcompose.ui.node.TextFieldAutofillHint.Username)
     val style = BasicTextFieldStyle(
         cursorColor = 0xFF0055AA.toInt(),
         textColor = 0xFF101820.toInt(),
@@ -882,10 +884,13 @@ fun basicTextFieldStyleSample() {
         BasicTextField(
             state = TextFieldState(TextFieldValue("Ready")),
             style = style,
+            autofillHints = categories,
         )
     }.single()
     val spec = node.spec as TextFieldNodeProps
 
+    categories.clear()
+    check(spec.autofillHints == setOf(com.viewcompose.ui.node.TextFieldAutofillHint.Username))
     check(spec.backgroundColor == style.containerColor)
     check(spec.cursorColor == style.cursorColor)
     check(spec.minHeight == style.minimumHeight)
@@ -1096,7 +1101,15 @@ fun adaptiveGridSample() {
     check(grid.items.first().span == GridItemSpan.FullLine)
 }
 
+/**
+ * [SegmentedControl] captures the ordered items at declaration. Keep keys stable across renders.
+ * [NavigationBar] also retains keyed items when Android rebinds their density-dependent geometry.
+ */
 fun stableSelectionItemIdentitySample() {
+    val choices = mutableListOf(
+        SegmentedControlItem(key = "day", label = "Day"),
+        SegmentedControlItem(key = "week", label = "Week", enabled = false),
+    )
     val nodes = buildVNodeTree {
         NavigationBar(selectedIndex = 0, onItemSelected = {}) {
             Item(key = "inbox", label = "Inbox", icon = ImageSource.Resource(1))
@@ -1108,18 +1121,17 @@ fun stableSelectionItemIdentitySample() {
             )
         }
         SegmentedControl(
-            items = listOf(
-                SegmentedControlItem(key = "day", label = "Day"),
-                SegmentedControlItem(key = "week", label = "Week", enabled = false),
-            ),
+            items = choices,
             selectedIndex = 0,
             onSelectionChange = {},
         )
     }
 
+    choices.clear()
     val navigation = nodes.first().spec as NavigationBarNodeProps
     val segments = nodes.last().spec as SegmentedControlNodeProps
     check(navigation.items.map { it.key } == listOf("inbox", "archive"))
+    check(segments.items.map { it.key } == listOf("day", "week"))
     check(!segments.items.last().enabled)
 }
 

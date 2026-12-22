@@ -307,7 +307,7 @@ private fun basicTextFieldSpec(
         receiveContent = receiveContent,
         onKeyboardAction = onKeyboardAction,
         onFocusChange = onFocusChange,
-        autofillHints = autofillHints,
+        autofillHints = autofillHints.toSet(),
         hintColor = hintColor,
         readOnly = readOnly,
         textColor = textColor,

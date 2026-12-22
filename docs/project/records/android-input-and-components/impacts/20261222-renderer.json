@@ -1,0 +1,72 @@
+{
+  "schema_version": 2,
+  "impact_id": "impact.android-input-and-components-renderer",
+  "change": "changed",
+  "breaking": false,
+  "artifact": "viewcompose-renderer-android",
+  "symbol_id": "com.viewcompose.renderer.view.tree.ViewTreeRenderer.renderInto",
+  "capability_id": "renderer.tree-transactions",
+  "q_level": "Q3",
+  "contract_fields": [
+    "behavior",
+    "inputs",
+    "outputs",
+    "state",
+    "lifecycle",
+    "concurrency",
+    "callbacks",
+    "failure",
+    "android",
+    "performance",
+    "compatibility"
+  ],
+  "documentation": {
+    "kdoc": {
+      "status": "updated",
+      "targets": [
+        "com.viewcompose.renderer.view.tree.ViewTreeRenderer.renderInto"
+      ]
+    },
+    "module": {
+      "status": "updated",
+      "targets": [
+        "module.viewcompose-renderer-android"
+      ]
+    },
+    "sample": {
+      "status": "updated",
+      "targets": [
+        "com.viewcompose.renderer.samples.androidEditorAndRoleSample"
+      ]
+    },
+    "reference": {
+      "status": "not-applicable",
+      "rationale": "The artifact, public declarations and reference route are unchanged. Published API pages remain pinned to their release."
+    },
+    "architecture": {
+      "status": "updated",
+      "targets": [
+        "architecture.text-input-runtime",
+        "architecture.modifier-runtime"
+      ]
+    },
+    "tutorial": {
+      "status": "not-applicable",
+      "rationale": "Existing tutorials use stable declarations. The new failure and mutation checks belong to the owning suites and compiled examples."
+    },
+    "guide": {
+      "status": "updated",
+      "targets": [
+        "guide.text-input-rich-text"
+      ]
+    },
+    "migration": {
+      "status": "not-applicable",
+      "rationale": "The correction preserves signatures and existing ownership obligations. No source or configuration migration is required."
+    },
+    "redirect": {
+      "status": "not-applicable",
+      "rationale": "No symbol identity, package, owner, or documentation route moves."
+    }
+  }
+}
