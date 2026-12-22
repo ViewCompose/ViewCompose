@@ -191,6 +191,16 @@ The gate rejects a baseline row whose scenario identity or workload revision dif
 current row. Raw `benchmarkData.json` remains the current-run input, but it is not a valid
 longitudinal baseline because it does not preserve the Demo workload contract.
 
+With a baseline, the gate checks every configured metric for every shared scenario. A focused
+run can match a larger report in either direction, including a two-engine v1 baseline. No shared
+scenario, a missing policy pair or zero checks makes the input invalid (exit 1). A measured
+regression with `--enforce` still exits 2. Without a baseline the status remains `NOT_RUN`.
+
+On 2026-12-22, synthetic disjoint and missing-metric inputs went from 0/2 to 2/2 rejected
+(+100 percentage points, **improved**). Equal data still passed 84/84 checks and doubling
+the subject cost with fixed controls still failed 84/84 (4/4 for a single scenario).
+This verifies report decisions only. Use matched device runs for performance conclusions.
+
 `ReleaseBaselineBenchmark` is the release authority:
 
 1. The target is R8-optimized, resource-shrunk, and non-debuggable.

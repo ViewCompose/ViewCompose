@@ -388,6 +388,61 @@ class CompareMacrobenchmarksTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "androidViewsListScroll"):
             comparison.benchmark_entries(partial)
 
+    def test_gate_requires_shared_scenarios_and_complete_policy_metrics(self) -> None:
+        all_rows = comparison.build_comparisons(comparison.benchmark_entries(result()))
+        subset = [row for row in all_rows if row.scenario == "list_scroll"]
+        other = [row for row in all_rows if row.scenario != "list_scroll"]
+        self.assertTrue(subset)
+        for current, baseline in [(subset, all_rows), (all_rows, subset)]:
+            with self.subTest(current_size=len(current)):
+                rows = comparison.build_regressions(current, baseline, self.policy)
+                self.assertEqual(["list_scroll"], [row.scenario for row in rows])
+                self.assertFalse(rows[0].failed)
+
+        with self.assertRaisesRegex(ValueError, "no shared scenarios"):
+            comparison.build_regressions(subset, other, self.policy)
+        with self.assertRaisesRegex(ValueError, "no regression"):
+            comparison.build_regressions(subset, subset, {"regressionThresholds": {}})
+
+        incomplete = [
+            row for row in all_rows
+            if not (row.scenario == "list_scroll" and row.statistic == "P50")
+        ]
+        for current, baseline in [(incomplete, all_rows), (all_rows, incomplete)]:
+            with self.subTest(current_size=len(current)):
+                with self.assertRaisesRegex(ValueError, "list_scroll.*frameDurationCpuMs.P50"):
+                    comparison.build_regressions(current, baseline, self.policy)
+
+    def test_cli_rejects_a_shared_scenario_without_any_comparison_rows(self) -> None:
+        raw = result()
+        baseline = {
+            "context": comparison.context_identity(raw),
+            "comparisons": [
+                asdict(row) for row in comparison.build_comparisons(
+                    comparison.benchmark_entries(raw),
+                )
+            ],
+        }
+        contract = comparison.SCENARIOS[0]
+        for entry in raw["benchmarks"]:
+            if entry["name"] in contract.methods.values():
+                entry["metrics"] = {}
+                entry["sampledMetrics"] = {}
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            current = root / "current.json"
+            current.write_text(json.dumps(raw), encoding="utf-8")
+            previous = root / "baseline.json"
+            previous.write_text(json.dumps(baseline), encoding="utf-8")
+            output = root / "report.json"
+            with redirect_stdout(StringIO()), self.assertRaisesRegex(ValueError, contract.name):
+                comparison.main([
+                    str(current), "--baseline", str(previous), "--enforce",
+                    "--policy", str(Path(__file__).with_name("benchmark_policy.json")),
+                    "--output", str(root / "report.md"), "--json-output", str(output),
+                ])
+            self.assertFalse(output.exists())
+
     def test_detects_regression_when_compose_control_is_stable(self) -> None:
         baseline = comparison.build_comparisons(
             comparison.benchmark_entries(result()),
@@ -559,6 +614,10 @@ class CompareMacrobenchmarksTest(unittest.TestCase):
             {comparison.COMPOSE_ENGINE},
             {item.control_engine for item in loaded},
         )
+
+        regressions = comparison.build_regressions(current, loaded, self.policy)
+        self.assertEqual({item.scenario for item in loaded}, {row.scenario for row in regressions})
+        self.assertFalse(any(row.failed for row in regressions))
 
     def test_rejects_unrevisioned_raw_baseline(self) -> None:
         with self.assertRaisesRegex(ValueError, "revisioned engine-comparison"):

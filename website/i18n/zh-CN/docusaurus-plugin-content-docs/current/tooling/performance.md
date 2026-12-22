@@ -1,6 +1,6 @@
 ---
 translation_source: tooling/performance.md
-translation_source_hash: 7e62937cf130e7bfc4811e1dbf1cd7f2670c4e1db19c91d390b8e344c6f8c1a2
+translation_source_hash: 3e0d5dfccc503ce47ff636795159bb4901c14df2720f1fd581d565cc57fd4424
 translation_status: current
 ---
 
@@ -142,6 +142,14 @@ root 或策略变更，并在拉取最后一份结果后完整恢复。
 可以读取已验收的 `compose-comparison.json` report-v1 基线并保持其 ViewCompose/Compose 语义，
 但不会为旧基线虚构缺失的 Android Views 数据。纵向门禁的 baseline 必须是上一份带修订信息的
 对照 JSON，不能直接传入原始 Macrobenchmark JSON；工作负载修订号不同的结果会被拒绝比较。
+
+指定基线后，门禁逐一核对双方共有场景的全部策略指标。任意一方均可只包含部分场景，
+包括使用双引擎的 v1 基线。没有共有场景、缺少指标对或零项检查都会判定输入无效（退出码 1）。
+使用 `--enforce` 时测得回退仍返回 2。没有基线时状态仍为 `NOT_RUN`。
+
+2026-12-22 用合成数据复测场景无交集和指标缺失两种输入，拒绝数从 0/2 提高到 2/2
+（提高 100 个百分点，**改善**）。相同数据仍通过 84/84 项检查，固定对照并将被测开销加倍时
+仍有 84/84 项失败（单场景为 4/4）。这仅验证报告判定，性能结论仍需在匹配的设备条件下实测。
 
 发布态权威基线是 `ReleaseBaselineBenchmark`：
 
