@@ -670,6 +670,44 @@ class RenderSessionFailureTest {
     }
 
     @Test
+    fun `terminal activation skips later work and drains a prepared composition`() {
+        val events = mutableListOf<String>()
+        session = createSession(failures = mutableListOf()) {
+            DisposableEffect(Unit) { onDispose { events += "stop" } }
+            SideEffect { session.dispose() }
+            SideEffect { events += "late" }
+        }
+        session.prepareForActivation()
+        session.activatePrepared()
+        session.dispose()
+        assertEquals(listOf("stop"), events)
+    }
+
+    @Test
+    fun `terminal property commit prevents later native work`() {
+        val value = mutableStateOf("before")
+        val events = mutableListOf<String>()
+        engine.renderBlock = { _, nodes -> observedFrame(nodes) }
+        engine.patchBlock = { _, _ ->
+            CoreObservedPropertyFrame(
+                commitEffects = listOf("first", "second").map { key ->
+                    CoreRenderCommitEffect(RenderFailureOperation.AndroidViewCommit, key) {
+                        events += key
+                        session.dispose()
+                    }
+                },
+            )
+        }
+        session = createSession(failures = mutableListOf()) {
+            Text(observedValue { value.value })
+        }
+        session.render()
+        value.value = "after"
+        checkNotNull(latestRuntime).drainPending()
+        assertEquals(listOf("first"), events)
+    }
+
+    @Test
     fun `prepared frame defers all commit work until activation`() {
         val failures = mutableListOf<RenderFailure>()
         val events = mutableListOf<String>()

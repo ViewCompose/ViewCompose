@@ -9,7 +9,7 @@ private const val SideEffectNoDynamicKeyMessage =
  * The callback runs after committed-value publication and all remember, disposable, and launched
  * lifecycle callbacks for the frame, but before renderer-owned native commit callbacks. An aborted
  * candidate discards it. Callbacks are serialized in declaration order; a failure is reported as a
- * committed-frame failure and does not prevent later callbacks from being attempted.
+ * committed-frame failure. Later callbacks still run unless the session requests disposal.
  *
  * Resolve composition locals before this call and capture their values. The provider stack is not
  * implicitly restored around the callback.

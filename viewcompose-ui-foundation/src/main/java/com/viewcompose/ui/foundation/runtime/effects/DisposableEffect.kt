@@ -60,6 +60,7 @@ fun DisposableEffect(
  * before starting its replacement. Leaving composition or disposing the render session also
  * disposes it. An aborted candidate neither starts a setup nor disposes the committed setup. Each
  * successful setup must return [DisposableEffectScope.onDispose] as its final expression.
+ * Session disposal during dispatch skips pending setups and cleans up completed ones.
  *
  * Setup and cleanup are serialized on the render session's composition thread. If setup throws,
  * no cleanup exists and the setup remains pending for retry on a later successful composition

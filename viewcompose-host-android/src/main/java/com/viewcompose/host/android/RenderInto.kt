@@ -51,7 +51,9 @@ class RenderSession internal constructor(
         delegate.setRenderingActive(active)
     }
 
-    /** Permanently disposes the session and releases its mounted Android View tree. */
+    /** Ends the session immediately. In-frame calls release the tree as the frame unwinds.
+     * @sample com.viewcompose.host.android.samples.terminalHostSample
+     */
     fun dispose() {
         delegate.dispose()
     }
@@ -66,12 +68,10 @@ class RenderSession internal constructor(
  * services, or use an Activity/Fragment `setUiContent` integration. A failed change of root
  * decoration preserves the previous roots for retry.
  *
- * When optional inspection tooling is installed in a debuggable application, tracked sessions can
- * answer request-driven mounted-node inspection while eligible Host, navigation-destination, and
- * pager-page sessions may also contribute bounded source candidates to an app-private device
- * locator report. The report uses the same process-local trace identity and role as [diagnostics],
- * follows [RenderSession.setRenderingActive] and [RenderSession.dispose], and is not created by
- * ordinary rendering.
+ * Optional debugging tools can inspect tracked mounted nodes on demand. Eligible Host, navigation
+ * and pager sessions can supply bounded source candidates to an app-private device locator report.
+ * It shares the trace identity and role of [diagnostics], follows [RenderSession.setRenderingActive]
+ * and [RenderSession.dispose], and is absent in ordinary rendering.
  * @sample com.viewcompose.host.android.samples.renderIntoSample
  * @sample com.viewcompose.host.android.samples.renderActivationBoundarySample
  * @param container Android parent that owns all Views mounted by the returned session

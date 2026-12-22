@@ -1130,6 +1130,34 @@ class ComposerLiteTest {
     }
 
     @Test
+    fun `terminal request stops activation but drains active and pending observers`() {
+        val composer = ComposerLite()
+        val events = mutableListOf<String>()
+        composer.composeRoot {
+            for (key in listOf("first", "next")) {
+                composer.remember(keys = listOf(key)) {
+                    object : RememberObserver {
+                        override fun onRemembered() {
+                            events += "start $key"
+                            composer.requestDisposal()
+                        }
+
+                        override fun onForgotten() { events += "stop $key" }
+                        override fun onAbandoned() { events += "abandon $key" }
+                    }
+                }
+            }
+            composer.sideEffect { events += "side" }
+        }
+        composer.commitSideEffects()
+        composer.requestDisposal()
+        assertTrue(runCatching { composer.composeRoot {} }.exceptionOrNull() is IllegalStateException)
+        composer.dispose()
+        composer.dispose()
+        assertEquals(listOf("start first", "stop first", "abandon next"), events)
+    }
+
+    @Test
     fun `composer disposal is idempotent and terminal`() {
         val composer = ComposerLite()
         composer.composeRoot { Unit }

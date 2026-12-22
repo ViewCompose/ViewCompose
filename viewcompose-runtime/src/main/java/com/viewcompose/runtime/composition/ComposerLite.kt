@@ -54,6 +54,7 @@ class ComposerLite(
     private var explicitRootRequestPending: Boolean = false
     private var requestedTimingCollector: CompositionTimingCollector? = null
     private var dispatchingCallbacks: Boolean = false
+    private var disposalRequested: Boolean = false
     private var disposed: Boolean = false
     @Volatile
     private var ownerThread: Thread? = null
@@ -99,7 +100,7 @@ class ComposerLite(
      */
     fun requestRootRecompose() {
         requireOwnerThread("requestRootRecompose")
-        check(!disposed) {
+        check(!disposed && !disposalRequested) {
             "ComposerLite is disposed and cannot accept a root recomposition request."
         }
         explicitRootRequestPending = true
@@ -144,7 +145,7 @@ class ComposerLite(
         block: () -> T,
     ): PreparedComposition<T> {
         requireOwnerThread("prepareRoot")
-        check(!disposed) {
+        check(!disposed && !disposalRequested) {
             "ComposerLite is disposed and cannot compose again."
         }
         check(!dispatchingCallbacks) {
@@ -649,9 +650,11 @@ class ComposerLite(
      * Runs all effect operations queued by committed compositions.
      *
      * Remember lifecycle callbacks have already completed during [PreparedComposition.commit].
-     * Every operation is attempted even after a failure. The queue is cleared before execution, so
-     * failed operations are not retried; the first failure is rethrown with later failures
-     * suppressed.
+     * Every operation is attempted even after a failure unless the owner calls [requestDisposal].
+     * The queue is cleared before execution. Failed operations are not retried. The first failure
+     * is rethrown with later failures suppressed.
+     *
+     * @sample com.viewcompose.runtime.samples.terminalComposerSample
      *
      * @throws IllegalStateException when called re-entrantly or from a thread other than the
      * composer's owner
@@ -667,7 +670,8 @@ class ComposerLite(
         val failures = mutableListOf<Throwable>()
         dispatchingCallbacks = true
         try {
-            sideEffectOperations.forEach { operation ->
+            for (operation in sideEffectOperations) {
+                if (disposalRequested) break
                 try {
                     operation.run()
                 } catch (error: Throwable) {
@@ -717,11 +721,31 @@ class ComposerLite(
     }
 
     /**
+     * Permanently stops new composition and activation while the owner unwinds a callback.
+     *
+     * An owner may call this idempotent method on the composer thread during a remember callback
+     * or side effect. The current callback and outgoing cleanup finish. Remaining activations
+     * and one-shot effects are skipped. An unstarted remembered value receives
+     * [RememberObserver.onAbandoned] at teardown. No resources are released by this request.
+     * The owner must call [dispose] after the outer operation returns, including on failure.
+     *
+     * @sample com.viewcompose.runtime.samples.terminalComposerSample
+     * @throws IllegalStateException when called from a thread other than the composer's owner
+     */
+    fun requestDisposal() {
+        requireOwnerThread("requestDisposal")
+        disposalRequested = true
+    }
+
+    /**
      * Disposes every scope, observation, remembered value, active effect, and pending operation.
      *
      * An active prepared composition is aborted first. Pending effects that never started are
      * discarded. Cleanup continues after failures and rethrows the first failure with later failures
-     * suppressed. Disposal is terminal; the instance MUST NOT be composed again.
+     * suppressed. Disposal is terminal. From a commit callback use [requestDisposal] first and
+     * call this method once dispatch has returned.
+     *
+     * @sample com.viewcompose.runtime.samples.terminalComposerSample
      *
      * @throws IllegalStateException when called re-entrantly or from a thread other than the
      * composer's owner
@@ -924,6 +948,7 @@ class ComposerLite(
         }
 
         fun activate(lifecycle: RecomposeScope.RememberLifecycle) {
+            if (disposalRequested) return
             cleanup(lifecycle::activate)
             if (lifecycle.isPending) {
                 pendingRememberActivations += lifecycle
