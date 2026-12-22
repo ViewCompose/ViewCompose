@@ -68,6 +68,7 @@ class LifecycleQualityTasksTest {
                 "verifyModuleDependencyBoundaries",
                 "verifyDevelopmentToolingIsolation",
                 "verifyDemoReleaseToolingApk",
+                "testBenchmarkComparisonTool",
                 "testPagingMacrobenchmarkSummaryTool",
                 "testDeviceDiagnosticsRequestMeasurementTool",
                 "verifyDemoAutomationSelectors",

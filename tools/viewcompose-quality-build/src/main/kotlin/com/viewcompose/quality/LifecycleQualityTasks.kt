@@ -14,6 +14,7 @@ internal fun Project.registerLifecycleQualityTasks(extension: ViewComposeQuality
         dependsOn("verifyModuleDependencyBoundaries")
         dependsOn("verifyDevelopmentToolingIsolation")
         dependsOn("verifyDemoReleaseToolingApk")
+        dependsOn("testBenchmarkComparisonTool")
         dependsOn("testPagingMacrobenchmarkSummaryTool")
         dependsOn("testDeviceDiagnosticsRequestMeasurementTool")
         dependsOn("verifyDemoAutomationSelectors")
@@ -61,7 +62,10 @@ internal fun Project.registerLifecycleQualityTasks(extension: ViewComposeQuality
         dependsOn("publishViewComposeToLocalRepository")
         dependsOn(
             providers.provider {
-                gradle.includedBuild("viewcompose-publishing-build").task(":test")
+                listOf(
+                    gradle.includedBuild("viewcompose-quality-build").task(":test"),
+                    gradle.includedBuild("viewcompose-publishing-build").task(":test"),
+                )
             },
         )
         dependsOn("verifyRuntimePurity")

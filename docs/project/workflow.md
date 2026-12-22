@@ -126,7 +126,10 @@ from 37/39 to 39/39 (+5.13 percentage points, **improved**). The two recovered J
 passed 23/23 Text Core and 10/10 Serialization cases in a separate rerun. A dry run checks
 selection only. Repeat the inventory comparison after registering a module.
 
-When editing the quality plugin, run `./gradlew :viewcompose-quality-build:test`.
+Complete `qaQuick` also runs `:viewcompose-quality-build:test` and `testBenchmarkComparisonTool`.
+Both are now selected (0/2 to 2/2, +100 percentage points, **improved**). Direct runs passed
+70/70 quality tests including the catalog regression and 25/25 comparison tests. These
+host checks use synthetic inputs. Keep device benchmarking separate.
 On 2026-12-22, restoring `verifyAiProjectAnalysis` to the expected dependencies raised
 the existing local suite from 68/69 to 69/69 passing (+1.45 percentage points, **improved**).
 The analysis gate remained active. This checks registration, so also verify the configured

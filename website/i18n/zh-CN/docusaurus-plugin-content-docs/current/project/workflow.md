@@ -1,6 +1,6 @@
 ---
 translation_source: project/workflow.md
-translation_source_hash: 78fa43f723bfaa41ad8fd5e28fe94f1a876b68090abac0142192e306344cfa63
+translation_source_hash: a8668ebd71d7670fcbd47cec4769f15b1872ed448a3a3f599a33225182f81957
 translation_status: current
 ---
 
@@ -135,7 +135,11 @@ Architecture、Migration 与 redirect。每个检测到的结构化 capability �
 （提高 5.13 个百分点，**改善**）。单独重跑补回的两个 JVM 测试套件，文本核心通过 23/23，
 序列化通过 10/10。预演仅验证选择范围，注册新模块后应再次逐项对照。
 
-修改质量插件时运行 `./gradlew :viewcompose-quality-build:test`。2026-12-22 将
+完整的 `qaQuick` 还会运行 `:viewcompose-quality-build:test` 和 `testBenchmarkComparisonTool`。
+选中的任务从 0/2 增至 2/2（提高 100 个百分点，**改善**）。单独运行时，包括清单回归用例在内
+的质量测试通过 70/70，比较工具测试通过 25/25。这些本地测试使用合成输入，设备基准须另行测量。
+
+2026-12-22 将
 `verifyAiProjectAnalysis` 补入预期依赖后，已有本地测试从 68/69 提高到 69/69
 （提高 1.45 个百分点，**改善**）。项目分析检查始终启用。这组测试验证任务注册，
 修改模块选择逻辑时还需核对实际配置生成的任务图。
