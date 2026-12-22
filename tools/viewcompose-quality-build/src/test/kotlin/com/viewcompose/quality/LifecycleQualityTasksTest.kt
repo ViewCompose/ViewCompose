@@ -71,6 +71,7 @@ class LifecycleQualityTasksTest {
                 "verifyAiKnowledgeBundle",
                 "verifyAiReleasedKnowledgePack",
                 "verifyAiStaticTooling",
+                "verifyAiProjectAnalysis",
                 "verifyAiRetrieval",
                 "verifyAiMcp",
                 "verifyAiLayoutDiagnosis",

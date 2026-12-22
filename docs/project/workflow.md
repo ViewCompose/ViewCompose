@@ -118,6 +118,12 @@ including language placement and reviewed translation fingerprints. `qaPreview` 
 update committed baselines only after the generated images and differences have been reviewed;
 never record an unexplained mismatch merely to make the gate pass.
 
+When editing the quality plugin, run `./gradlew :viewcompose-quality-build:test`.
+On 2026-12-22, restoring `verifyAiProjectAnalysis` to the expected dependencies raised
+the existing local suite from 68/69 to 69/69 passing (+1.45 percentage points, **improved**).
+The analysis gate remained active. This checks registration, so also verify the configured
+task graph when changing module selection.
+
 Run repository Gradle gates on JDK 21. The current build baseline is Gradle 9.3.1, Android Gradle
 Plugin 9.1.1, and Kotlin 2.2.10. Published runtime libraries still target Java 11 bytecode. The
 repository temporarily retains the explicit Kotlin Android plugin and legacy Android DSL through

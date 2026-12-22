@@ -1,6 +1,6 @@
 ---
 translation_source: project/workflow.md
-translation_source_hash: 094d34dd80e7d3d6e59fdde7a96734c85733459bb4854463f164ae3f043b2e31
+translation_source_hash: 36c566883114664428b3b3d4479cb772f6d0890684eaccd28d8a7e7ef8715181
 translation_status: current
 ---
 
@@ -128,6 +128,11 @@ Architecture、Migration 与 redirect。每个检测到的结构化 capability �
 `qaQuick` 负责编译核心模块、运行单元测试，并执行包含语言放置与已审阅翻译指纹在内的统一文档
 门禁。`qaPreview` 运行 `:viewcompose-preview:verifyPaparazziDebug`，作为独立可见的视觉 CI 检查。
 只有审阅生成图片与差异后，视觉变更才能更新已提交基准；禁止仅为通过门禁而录制原因不明的差异。
+
+修改质量插件时运行 `./gradlew :viewcompose-quality-build:test`。2026-12-22 将
+`verifyAiProjectAnalysis` 补入预期依赖后，已有本地测试从 68/69 提高到 69/69
+（提高 1.45 个百分点，**改善**）。项目分析检查始终启用。这组测试验证任务注册，
+修改模块选择逻辑时还需核对实际配置生成的任务图。
 
 仓库 Gradle 门禁统一使用 JDK 21。当前构建基线为 Gradle 9.3.1、Android Gradle Plugin 9.1.1 与
 Kotlin 2.2.10；发布的 Runtime Library 仍使用 Java 11 字节码。仓库暂时通过
