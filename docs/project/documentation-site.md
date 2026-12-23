@@ -205,6 +205,23 @@ compositing can paint a positioned filter layer above the in-flow menu toggle an
 leaving the positioned search input visible. The navbar therefore uses its ordinary background
 without a blur layer.
 
+The source tests in `npm run test:scripts` run without installed site packages. Both
+`npm run build` and `npm run build:prepared` require `npm ci` and run `npm run test:site`
+before generating pages. This second suite checks the actual HTML parser on escaped
+text, line breaks and highlighting.
+
+After freezing a historical manual, the build unwraps text-only Prism spans for plain
+text and for punctuation or operators with the same inline color as their line. It keeps
+distinct highlighting, attributes, nested markup and line breaks. Source offsets preserve
+the original escaping. Current interactive pages and search indexes are outside this step.
+Recheck these selectors, token styles and reading order on theme upgrades.
+
+On 2026-12-23 a paired replay on the same expanded bilingual site reduced non-API bytes
+from 51,071,404 to 49,753,582 (−1,317,822, −2.58%, **improved**). All 266 frozen pages
+retained their text, IDs, 12,254 links, 718 code blocks and 5,122 highlighted lines.
+This local measurement isolates output size. It does not measure download time or browser
+rendering. Keep the 47.8 MiB ceiling and repeat the complete site checks for each build.
+
 ## Released versions and aliases
 
 Immutable API trees use `/api/<artifact>/<version>/`. The mutable `current` alias follows the

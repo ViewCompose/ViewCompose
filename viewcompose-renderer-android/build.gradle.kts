@@ -27,6 +27,36 @@ android {
     }
 }
 
+// The guard reads sibling sources too. Their edits must invalidate an otherwise cached test.
+val guardRoots = providers.provider {
+    listOf(
+        "viewcompose-renderer-android",
+        "viewcompose-ui-foundation",
+        "viewcompose-overlay-material3-android",
+        "viewcompose-runtime",
+    ).associateWith { module ->
+        val owner = rootProject.project(":$module")
+        owner.extensions.getByType<org.jetbrains.kotlin.gradle.dsl.KotlinProjectExtension>()
+            .sourceSets.getByName("main").kotlin.srcDirs
+            .map { it.relativeTo(rootDir).invariantSeparatorsPath }
+            .sorted()
+    }
+}
+
+tasks.withType<Test>().configureEach {
+    inputs.property("propsGuardRoots", guardRoots)
+    inputs.files(guardRoots.map { roots ->
+        roots.values.flatten().map { root ->
+            rootProject.fileTree(root) { include("**/*.kt", "**/*.java") }
+        }
+    }).withPathSensitivity(PathSensitivity.RELATIVE)
+    jvmArgumentProviders.add(CommandLineArgumentProvider {
+        guardRoots.get().map { (module, roots) ->
+            "-Dviewcompose.props.$module=${roots.joinToString(File.pathSeparator)}"
+        }
+    })
+}
+
 dependencies {
     implementation(project(":viewcompose-animation-core"))
     implementation(project(":viewcompose-runtime"))

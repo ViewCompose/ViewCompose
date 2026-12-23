@@ -627,6 +627,15 @@ Two suites exercise the same rejected drag on each SDK. Counting it once per SDK
 [host window checks](../viewcompose-host-android/README.md) and repeat with real services
 when changing input or accessibility routing.
 
+## NodeSpec guard coverage
+
+On 2026-12-23 the Debug unit test selected 4/4 source trees from the module directory
+(previously 0/4, +100 percentage points). A disposable Runtime file declaring `class Props`
+was rejected from both module and repository starts, up from 1/2 to 2/2 (+50 points,
+**improved**). The four current trees passed without a seed. Gradle tracks sibling source
+changes as test inputs. Repeat the fixture when moving source sets. This checks source
+spellings only, as described in the [NodeSpec contract](../../architecture/node-spec.md).
+
 ## Related documentation
 
 - [Current architecture and module boundaries](../../architecture/overview.md)

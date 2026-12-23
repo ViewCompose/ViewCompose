@@ -19,6 +19,7 @@ import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
 import org.gradle.kotlin.dsl.create
+import org.gradle.kotlin.dsl.embeddedKotlinVersion
 import org.gradle.kotlin.dsl.register
 
 /** Explicit repository inputs consumed by compiled ViewCompose quality tasks. */
@@ -201,6 +202,11 @@ class ViewComposeQualityRootPlugin : Plugin<Project> {
             runtimeModuleLayers.set(extension.runtimeModuleLayers)
             allowedDependencyLayers.set(extension.allowedDependencyLayers)
             toolingModules.set(extension.toolingModules)
+            val framework = project.subprojects.filter { it.path.startsWith(":viewcompose-") }
+            configuredModules.set(framework.map { it.path.removePrefix(":") })
+            projectEdges.set(project.providers.provider {
+                framework.flatMap { it.productionProjectEdges() }
+            })
         }
         project.tasks.register<VerifyDesignSystemIsolationTask>("verifyDesignSystemIsolation") {
             group = "verification"
@@ -232,12 +238,16 @@ class ViewComposeQualityRootPlugin : Plugin<Project> {
                 }.sorted()
             })
         }
+        val lexer = project.configurations.detachedConfiguration(
+            project.dependencies.create("org.jetbrains.kotlin:kotlin-compiler-embeddable:$embeddedKotlinVersion"),
+        ).apply { isTransitive = false }
         project.tasks.register<VerifyUiFoundationPlatformBoundaryTask>(
             "verifyUiFoundationPlatformBoundary",
         ) {
             group = "verification"
             description =
                 "Verify UI Foundation delegates Android execution, host adaptation, logging, and tracing."
+            lexerClasspath.from(lexer)
             repositoryDirectory.set(extension.repositoryDirectory)
             sourceSetDirectories.from(project.providers.provider {
                 extension.sourceSetDirectories.files.filter { sourceDirectory ->

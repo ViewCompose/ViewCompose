@@ -31,7 +31,7 @@ android {
 dependencies {
     api(project(":viewcompose-ui-contract"))
     api(project(":viewcompose-ui-foundation"))
-    implementation(project(":viewcompose-host-android"))
+    api(project(":viewcompose-host-android"))
     implementation(libs.androidx.core.ktx)
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)

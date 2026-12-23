@@ -29,6 +29,11 @@ fun executeWorkerCommandSample(commandJsonFile: File): PreviewRenderResponse {
 }
 ```
 
+The current checkout exposes Preview Core through `api` so a JDK 21 library consumer can
+use the `PreviewRenderResponse` returned by `execute`. For earlier metadata listing Core
+only at runtime, also declare the matching Preview Core version. The CLI and process
+protocol are unchanged. Paparazzi remains an implementation dependency.
+
 ## Process and isolation contract
 
 One-shot mode accepts one command JSON file; a top-level command collection selects a bounded,

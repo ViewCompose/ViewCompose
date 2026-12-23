@@ -1,6 +1,6 @@
 ---
 translation_source: modules/viewcompose-preview-worker-host/README.md
-translation_source_hash: af9cb5053f9b935e34b1d81001b9c87ff16adbbbcae7fc57d7576d3814447c34
+translation_source_hash: e90f6c612667e355b3985198cade68543083d253986dc666ee04ede6e8f52bce
 translation_status: current
 ---
 
@@ -16,6 +16,10 @@ fun executeWorkerCommandSample(commandJsonFile: File): PreviewRenderResponse {
     return PreviewWorkerHost.execute(commandJsonFile)
 }
 ```
+
+当前源码通过 `api` 公开 Preview Core，JDK 21 调用方可以直接使用 `execute` 返回的
+`PreviewRenderResponse`。若所用版本仅在运行时引入 Core，还需显式声明匹配版本的 Preview Core。
+命令行和进程协议保持不变，Paparazzi 仍为实现依赖。
 
 ## 进程与隔离契约
 

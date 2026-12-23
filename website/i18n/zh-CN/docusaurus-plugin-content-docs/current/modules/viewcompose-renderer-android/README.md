@@ -1,6 +1,6 @@
 ---
 translation_source: modules/viewcompose-renderer-android/README.md
-translation_source_hash: c669d62914d716be90fab82a7a2835d0dfa87b23764bb1cf8773e8efe0fa9fd6
+translation_source_hash: e8b16ada4f43a44f822a00047313f2e4c1e65019c21c67f729eaac430ac09602
 translation_status: current
 ---
 
@@ -493,6 +493,14 @@ Insets；若尚不可用，则先清除旧物理边贡献直至 Android 分发�
 结论为改善（`improved`）。两个套件在每个版本上各验证了一次拒绝拖放。
 每个版本只计一次时为 10/24 至 24/24，增加 58.33 个百分点。结果仅涵盖桥接行为。
 修改输入或无障碍路由时，请执行[宿主窗口检查](../viewcompose-host-android/README.md)，并配合真实服务复测。
+
+## 节点规范的检查范围
+
+2026-12-23 从模块目录执行调试版单元测试时，覆盖的源码树由 0/4 提升至 4/4（提高 100 个百分点）。
+在独立的运行时源码中加入 `class Props` 后，从模块和仓库两个目录启动均能拦截，由 1/2 提升至
+2/2（提高 50 个百分点，**改善**）。未插入违规代码的四棵源码树均通过。Gradle 将相关模块源码变更
+纳入测试输入。移动源码集时应重跑该用例。检查仅覆盖[节点规范](../../architecture/node-spec.md)
+列出的源码拼写。
 
 ## 相关文档
 

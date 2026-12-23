@@ -1,6 +1,7 @@
 package com.viewcompose.quality
 
 import java.io.File
+import javax.inject.Inject
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.DirectoryProperty
@@ -8,13 +9,18 @@ import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.MapProperty
 import org.gradle.api.provider.SetProperty
+import org.gradle.api.tasks.Classpath
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFile
 import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.Internal
+import org.gradle.api.tasks.Nested
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
+import org.gradle.workers.WorkAction
+import org.gradle.workers.WorkParameters
+import org.gradle.workers.WorkerExecutor
 
 internal val architectureSourceSets = setOf("main", "test", "androidTest")
 internal val designSystemDependencyModules = setOf(
@@ -112,6 +118,12 @@ abstract class VerifyModuleDependencyBoundariesTask : DefaultTask() {
     @get:Input
     abstract val toolingModules: SetProperty<String>
 
+    @get:Input
+    abstract val configuredModules: SetProperty<String>
+
+    @get:Nested
+    internal abstract val projectEdges: ListProperty<ProjectEdge>
+
     @TaskAction
     fun verifyDependencyBoundaries() {
         ArchitectureGateVerifiers.verifyModuleDependencyBoundaries(
@@ -123,6 +135,8 @@ abstract class VerifyModuleDependencyBoundariesTask : DefaultTask() {
                 encoded.split(',').filter(String::isNotEmpty).toSet()
             },
             toolingModules = toolingModules.get(),
+            declaredModules = configuredModules.get(),
+            projectEdges = projectEdges.get(),
         ).failOnViolation()
     }
 }
@@ -158,11 +172,33 @@ abstract class VerifyUiFoundationPlatformBoundaryTask : DefaultTask() {
     @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val sourceSetDirectories: ConfigurableFileCollection
 
+    @get:Classpath
+    abstract val lexerClasspath: ConfigurableFileCollection
+
+    @get:Inject
+    abstract val workers: WorkerExecutor
+
     @TaskAction
     fun verifyPlatformBoundary() {
+        // The Android Kotlin plugin must never see the compiler used by this source check.
+        workers.classLoaderIsolation { classpath.from(lexerClasspath) }
+            .submit(FoundationCheck::class.java) {
+                repository.set(repositoryDirectory)
+                roots.from(sourceSetDirectories)
+            }
+    }
+}
+
+internal interface FoundationCheckInputs : WorkParameters {
+    val repository: DirectoryProperty
+    val roots: ConfigurableFileCollection
+}
+
+internal abstract class FoundationCheck : WorkAction<FoundationCheckInputs> {
+    override fun execute() {
         ArchitectureGateVerifiers.verifyUiFoundationPlatformBoundary(
-            repository = repositoryDirectory.get().asFile,
-            sourceSetDirectories = sourceSetDirectories.files,
+            repository = parameters.repository.get().asFile,
+            sourceSetDirectories = parameters.roots.files,
         ).failOnViolation()
     }
 }
@@ -338,15 +374,12 @@ internal object ArchitectureGateVerifiers {
         runtimeModuleLayers: Map<String, String>,
         allowedDependencyLayers: Map<String, Set<String>>,
         toolingModules: Set<String>,
+        declaredModules: Set<String>,
+        projectEdges: List<ProjectEdge>,
     ): QualityGateOutcome {
         val canonicalRepository = repository.canonicalFile
         val violations = mutableListOf<String>()
         val selectedPaths = mutableSetOf(settingsFile.repositoryRelativePath(canonicalRepository))
-        val moduleReferenceRegex = Regex("""":(viewcompose-[^\"]+)"""")
-        val projectDependencyRegex = Regex("""project\(\s*(?:path\s*=\s*)?"(:[^\"]+)"""")
-        val declaredModules = moduleReferenceRegex.findAll(settingsFile.readText())
-            .map { match -> match.groupValues[1] }
-            .toSet()
         val classifiedModules = runtimeModuleLayers.keys + toolingModules
 
         classifiedModules.sorted().forEach { module ->
@@ -370,22 +403,20 @@ internal object ArchitectureGateVerifiers {
             violations += "$module -> missing canonical package-root registration"
         }
 
-        val dependenciesByModule = declaredModules.associateWith { module ->
+        declaredModules.forEach { module ->
             val buildFile = canonicalRepository.resolve(module).resolve("build.gradle.kts")
             if (!buildFile.exists()) {
                 violations += "$module -> missing build.gradle.kts"
-                emptySet()
             } else {
                 selectedPaths += buildFile.repositoryRelativePath(canonicalRepository)
-                projectDependencyRegex.findAll(buildFile.readText())
-                    .map { match -> match.groupValues[1].removePrefix(":") }
-                    .toSet()
             }
         }
 
+        val dependenciesByModule = projectEdges.groupBy(ProjectEdge::source, ProjectEdge::target)
+        violations += productionCycles(projectEdges)
         runtimeModuleLayers.forEach { (module, layer) ->
             val allowedLayers = allowedDependencyLayers.getValue(layer)
-            dependenciesByModule[module].orEmpty()
+            dependenciesByModule[module].orEmpty().distinct()
                 .filter { dependency ->
                     val dependencyLayer = runtimeModuleLayers[dependency]
                     dependency in toolingModules ||
@@ -394,8 +425,10 @@ internal object ArchitectureGateVerifiers {
                 .sorted()
                 .forEach { dependency ->
                     val dependencyLayer = runtimeModuleLayers[dependency] ?: "tooling"
+                    val configurations = projectEdges.filter { it.source == module && it.target == dependency }
+                        .map { it.configuration }.distinct().sorted().joinToString()
                     violations +=
-                        "$module ($layer) -> forbidden dependency '$dependency' ($dependencyLayer); " +
+                        "$module ($layer) -> forbidden dependency '$dependency' ($dependencyLayer) via $configurations; " +
                             "the five-layer dependency direction must remain acyclic"
                 }
         }
@@ -605,14 +638,6 @@ internal object ArchitectureGateVerifiers {
         sourceSetDirectories: Set<File>,
     ): QualityGateOutcome {
         val canonicalRepository = repository.canonicalFile
-        val forbiddenImports = setOf(
-            "android.content.Context",
-            "android.os.LocaleList",
-            "android.os.Trace",
-            "android.util.Log",
-            "android.view.View",
-            "android.view.ViewGroup",
-        )
         val violations = mutableListOf<String>()
         val selectedPaths = mutableSetOf<String>()
         val availableSourceDirectories = sourceSetDirectories
@@ -626,17 +651,11 @@ internal object ArchitectureGateVerifiers {
             module = "viewcompose-ui-foundation",
         ).forEach { file ->
             selectedPaths += file.repositoryRelativePath(canonicalRepository)
-            file.useLines { lines ->
-                lines.forEachIndexed { index, line ->
-                    val importedType = line.trim()
-                        .takeIf { trimmed -> trimmed.startsWith("import ") }
-                        ?.removePrefix("import ")
-                    if (importedType in forbiddenImports) {
-                        violations +=
-                            "${file.relativeTo(canonicalRepository)}:${index + 1} -> " +
-                                "Android execution import '$importedType' belongs in Android Engine"
-                    }
-                }
+            platformReferences(file.readText()).forEach { reference ->
+                val kind = if (reference.isImport) "import" else "reference"
+                violations +=
+                    "${file.relativeTo(canonicalRepository)}:${reference.line} -> " +
+                        "Android execution $kind '${reference.type}' belongs in Android Engine"
             }
         }
 

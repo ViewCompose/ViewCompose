@@ -481,7 +481,13 @@ neutral extensions, and reflection is a separately reviewed last resort.
    Android, Host Android, and the neutral Android aggregate cannot import or depend on Material.
 6. `verifyModuleDependencyBoundaries` and `verifyDesignSystemIsolation` in `qaQuick` are
    non-waivable gates. Guard tests enforce these boundaries; review convention alone is
-   insufficient.
+   insufficient. Run `:viewcompose-quality-build:test` after changing a gate. On 2026-12-23
+   the Gradle fixture rejected a variable upward edge and a same-layer cycle in 2/2 cases
+   versus 0/2 on the original gate (+100 percentage points, **improved**). Literal, enabled
+   conditional and inherited edges were rejected. Disabled and test-only controls passed.
+   The Foundation fixture rejected both aliased and qualified execution references, up from
+   0/2 to 2/2 (+100 points). The current graph and permitted platform values passed.
+   Rerun these declaration checks when adding variants or changing the Kotlin toolchain.
 7. Classify each published dependency by consumer exposure, not by implementation convenience:
    public/protected signature types and intentional entry-point aggregates use `api`; dependencies
    that are fully private to the implementation use `implementation`. A caller-owned platform

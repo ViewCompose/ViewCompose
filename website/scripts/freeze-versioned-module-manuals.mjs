@@ -18,10 +18,36 @@ function manualPath(buildDirectory, locale, {artifact, version}) {
   );
 }
 
-export function freezeVersionedManualHtml(source) {
+// Only frozen manuals have no hydration tree to reconcile. Use source offsets so removing a
+// redundant wrapper cannot reserialize links, entities, whitespace or unrelated inline scripts.
+async function compactStaticCode(source) {
+  if (!source.includes('prism-code')) return source;
+  // Source-only verification runs without the website's installed dependencies.
+  const {load} = await import('cheerio');
+  const $ = load(source, {sourceCodeLocationInfo: true});
+  let output = '';
+  let cursor = 0;
+  for (const span of $('pre.prism-code > code > div.token-line > span.token')) {
+    const attrs = span.attribs;
+    const plain = attrs.class === 'token plain' && Object.keys(attrs).length === 1;
+    const inherited = (attrs.class === 'token punctuation' || attrs.class === 'token operator') &&
+      Object.keys(attrs).length === 2 && /^color:#[0-9a-f]{6}$/iu.test(attrs.style) &&
+      attrs.style === span.parent.attribs.style;
+    if ((!plain && !inherited) || span.children.some((node) => node.type !== 'text')) continue;
+    const location = span.sourceCodeLocation;
+    if (!location?.startTag || !location.endTag) continue;
+    output += source.slice(cursor, location.startOffset);
+    output += source.slice(location.startTag.endOffset, location.endTag.startOffset);
+    cursor = location.endOffset;
+  }
+  return output + source.slice(cursor);
+}
+
+export async function freezeVersionedManualHtml(source) {
   const withoutHydration = source.replace(externalScriptPattern, '');
   if (withoutHydration.includes(`<html ${staticManualMarker}`)) return withoutHydration;
-  return withoutHydration.replace('<html ', `<html ${staticManualMarker}=true `);
+  const compacted = await compactStaticCode(withoutHydration);
+  return compacted.replace('<html ', `<html ${staticManualMarker}=true `);
 }
 
 export async function freezeVersionedModuleManuals({
@@ -36,7 +62,7 @@ export async function freezeVersionedModuleManuals({
     for (const entry of releases.entries) {
       const path = manualPath(buildDirectory, locale, entry);
       const source = await readFile(path, 'utf8');
-      const frozen = freezeVersionedManualHtml(source);
+      const frozen = await freezeVersionedManualHtml(source);
       if (frozen === source) {
         throw new Error(`Versioned module manual has no hydration payload to freeze: ${path}`);
       }

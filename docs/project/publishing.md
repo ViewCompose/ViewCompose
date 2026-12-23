@@ -445,13 +445,23 @@ stable-version signatures, and feature-to-core dependencies:
 ./gradlew verifyViewComposeLocalRepository
 ```
 
-Build six isolated consumers against the local Maven repository. The JVM core consumer and
-the Android neutral host, Material host, One UI overlay, engine and feature fixtures use the
-Kotlin plugins from the producer's version catalog. The Android fixtures retain AGP 8.13.2.
+Build eight isolated consumers against the local Maven repository. The JVM Core and Worker
+Host fixtures and the Android neutral host, Material host, One UI overlay, neutral overlay,
+engine and feature fixtures use the producer's Kotlin plugins. Android uses AGP 8.13.2.
+The two single-artifact probes treat compiler warnings as errors. Keep each independent
+of the aggregates, test classpaths and explicit dependencies on the missing types.
 
 ```bash
 ./gradlew verifyViewComposePublishedConsumption
 ```
+
+On 2026-12-23 with Kotlin 2.2.10 and JDK 21, the two new probes compiled cleanly in
+0/2 cases with local metadata from `c987ebde`. Worker Host hid its response type and the
+neutral overlay provider had an inaccessible supertype. Exposing Preview Core and Host
+Android raised clean compiles to 2/2 (+100 percentage points, **improved**). Gradle module
+metadata and a separate POM-only run agreed. All eight fixtures assembled with normal
+resolution. This validates local publication. Check the selected coordinates again before
+a release. Existing published versions retain their original metadata.
 
 On 2026-12-22, switching both plugins from Kotlin 2.0.21 to 2.2.10 raised successful clean
 compiles from 0/11 to 11/11 (+100 percentage points, **improved**). All six fixtures assembled.
