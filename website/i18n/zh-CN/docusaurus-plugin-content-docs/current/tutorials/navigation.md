@@ -1,6 +1,6 @@
 ---
 translation_source: tutorials/navigation.md
-translation_source_hash: 23788a2066e1ed72a8bc06395057c7b9b63c0f3025280706aaf174af0c8cd37e
+translation_source_hash: 659ebcee8f0e6cd03741a4e11143e3c445f866c2ff2877ea0d878d2721a2126a
 translation_status: current
 ---
 
@@ -103,6 +103,11 @@ Local。每个 Destination 随后都会得到自己的 Lifecycle、Saved-state N
 点击 `Open details`，再通过界面上的 `Back` 返回。重新打开 Details，然后使用 Android 系统
 返回。两条路径都必须只返回 Home 一次。使用
 `./gradlew :samples:tutorials:assembleDebug` 完成编译。
+
+在 `CapabilityTutorialsTest` 中，界面返回用例等到路由已提交、转场已完成且按钮可以接收输入后才点击。
+`Details` 文字可能先于触摸权限出现。另一个用例在入栈转场期间通过主线程分发系统返回，
+确认栈中只剩原来的首页条目，并等待首页重新接收输入。超时或操作未生效都会令本轮失败。
+[设备检查](../project/capability-verification.md)应保留这两条路径。
 
 需要验证恢复、显式失败处理和 Predictive Back 时，请继续阅读
 [配置可上线的导航宿主](../guides/navigation.md)。

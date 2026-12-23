@@ -272,6 +272,20 @@ Run `./gradlew :viewcompose-navigation-core:test :viewcompose-navigation-android
 for the deterministic architecture suite. Device behavior is accepted only when the guide's real
 Back, recreation, predictive-Back, and failure journey also passes.
 
+The adaptive Demo checks the retained owner store independently of the visible views. On rotation,
+compare the logical entry IDs and store references even when a hidden entry has no composition.
+After a permanent pop, require disposal. The system navigation Demo also compares live entry and
+graph ViewModels by reference, checks each counter separately and verifies that leaving the last
+checkout destination clears both models. Entering checkout again must allocate new identities.
+
+The process recovery fixture starts a separate task with two stacks. After Android kills the
+background process, resume that same task in a different process. Check the original stack and
+selection history before visiting both restored stacks to read their saved values. The fixture
+presents each top destination over its predecessor so both can report state. Only a fresh launch
+seeds values. Compare all entry and graph IDs, arguments and saved values, excluding the process
+ID. This checks reconstruction independently of the live identity assertions above. See the
+[device results](../project/capability-verification.md) for the tested scope.
+
 Accepted test deltas, device results, limitations, and final dispositions are interpreted in the
 [archived navigation plan](https://github.com/ViewCompose/ViewCompose/blob/main/docs/archive/navigation-lifecycle-and-scene-evolution.md);
 raw test

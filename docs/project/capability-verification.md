@@ -92,6 +92,41 @@ Before a release that changes one of these systems, cover:
 Minimum platform coverage is API 24, one API 28-30 device, and the current target API. Add a
 hardware-keyboard or TV/ChromeOS target when focus traversal or key mapping changes.
 
+## Demo orientation and navigation checks
+
+Run `com.viewcompose.DemoVisualUiTest` twice with `:app:connectedDebugAndroidTest`. Pass
+`-Pandroid.testInstrumentationRunnerArguments.visualOrientation=portrait` and then
+`-Pandroid.testInstrumentationRunnerArguments.visualOrientation=landscape`. The default is
+`portrait`. Other values fail. Each launch requests its own orientation and checks window focus,
+configuration and measured content dimensions before interaction. Check the `DemoViewport` log.
+A device that ignores rotation cannot certify that orientation.
+
+In a window under 480 dp high and at least 520 dp wide, the five focus scenarios place navigation
+and status beside the content. The size animation places the controls beside the stage and the
+sheet opens expanded with a row of actions. Tests start drags inside visible bounds, search long
+lists by viewport and mount lazy editors before focus. Landscape probes request an in-window
+keyboard. They require positive IME insets, a focused editor and the entire field above the
+keyboard without test scrolling after focus. Full-screen extraction is outside this check.
+
+On 2026-12-23, Xiaomi MI 6, Android 9/API 28, Chinese, light theme, 480 dpi, font and animation
+scales 1, Sogou for Xiaomi, debug builds with isolated runner IDs gave these results against
+`da95b64c`. The visual control added only orientation and focus checks to the original methods.
+
+| Check | Control | Revised | Change |
+| --- | ---: | ---: | ---: |
+| Landscape, 1920 × 1080 | 44/58 | 58/58 | +24.1 percentage points |
+| Portrait, 1080 × 1920 | 58/58 | 58/58 | 0 percentage points |
+| Adaptive and system navigation | 0/2 | 2/2 in both runs | +100 percentage points |
+| Tutorial button Back, five fresh runs | 4/5 | 5/5 | +20 percentage points |
+
+Both tutorial paths also passed five runs each with one CPU worker active. Immediate Back passed
+5/5 without load as well. The [recovery fixture](../architecture/navigation.md) matched two of
+two task restorations across process changes. Before the fixture visited both stacks, three
+hidden entries and the account graph reported missing records. The new readings verify their
+saved values without reseeding. The result is **improved** for functional coverage. The small
+sample cannot establish a failure rate or a performance change. Repeat on API 24 and the current
+target, with other keyboards and real system gestures.
+
 ## Post-release Demo pressure matrix
 
 Run the deterministic real-device matrix with:

@@ -1,6 +1,6 @@
 ---
 translation_source: project/capability-verification.md
-translation_source_hash: 932316dfde29989ab3b1012b3ce71251990dd8affcb21193042b26b6982590d7
+translation_source_hash: f849a8297510fc86302fea0a8dcf0fd47085db3a8ddbd8ae28cba9723d55aa65
 translation_status: current
 ---
 
@@ -68,6 +68,36 @@ presentation 数是硬阈值。接受的绝对值、归一化比较、设备/构
 
 最低平台覆盖 API 24、一台 API 28–30 设备和当前 target API。焦点遍历或按键映射变化时增加
 硬件键盘或 TV/ChromeOS 目标。
+
+## 示例方向和导航检查
+
+用 `:app:connectedDebugAndroidTest` 运行两次 `com.viewcompose.DemoVisualUiTest`。
+先传入 `-Pandroid.testInstrumentationRunnerArguments.visualOrientation=portrait`，
+再传入 `-Pandroid.testInstrumentationRunnerArguments.visualOrientation=landscape`。
+默认值为 `portrait`，其他未支持的值会令测试失败。每次启动都单独请求方向，交互前检查窗口焦点、
+配置和实测内容尺寸。可在 `DemoViewport` 日志中核对。设备忽略旋转请求时，不能认定该方向通过。
+
+当窗口高度小于 480 dp 且宽度至少为 520 dp 时，五个焦点场景将导航和状态移至内容侧边，
+尺寸动画将控件与舞台并排放置，底部面板直接展开并横排操作按钮。测试从可见区域发起拖动，
+按可视范围查找长列表中的目标，并在请求焦点前挂载惰性编辑器。横屏用例请求在应用窗口内显示软键盘，
+要求键盘占用高度大于零、编辑器保留焦点、整个输入框位于键盘上方。获得焦点后测试不再主动滚动。
+全屏提取编辑不在本项范围内。
+
+2026-12-23 在小米 6、Android 9（API 28）上对比 `da95b64c`，使用中文、浅色主题、480 dpi、
+字体和动画缩放均为 1、搜狗输入法小米版。调试构建使用独立测试包标识。视觉对照只给原方法增加方向和焦点检查。
+
+| 检查 | 对照 | 修正后 | 变化 |
+| --- | ---: | ---: | ---: |
+| 横屏，1920 × 1080 | 44/58 | 58/58 | +24.1 个百分点 |
+| 竖屏，1080 × 1920 | 58/58 | 58/58 | 0 个百分点 |
+| 自适应与系统导航 | 0/2 | 两轮均为 2/2 | +100 个百分点 |
+| 教程界面返回，独立启动五次 | 4/5 | 5/5 | +20 个百分点 |
+
+增加一个持续占用处理器的任务后，教程两条返回路径各通过五轮。无额外负载时，立即返回也通过 5/5。
+[进程恢复用例](../architecture/navigation.md)在切换进程后两次恢复原任务，状态均一致。
+之前未访问两个恢复的栈时，三个隐藏条目和账户导航图报告缺少记录。新检查在不重新写入初值的前提下验证了保存值。
+功能覆盖结论为改善（`improved`）。样本量不足以推断故障率或性能变化。
+下一步在 API 24 和当前目标版本复测，并覆盖其他输入法及真实系统手势。
 
 ## 发版后 Demo 压力矩阵
 

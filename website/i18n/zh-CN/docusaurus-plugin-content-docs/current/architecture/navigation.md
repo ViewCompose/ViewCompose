@@ -1,6 +1,6 @@
 ---
 translation_source: architecture/navigation.md
-translation_source_hash: 0b933938b3c51ed37867bb82eb109c2865792f86ff3303d35620afcd659db929
+translation_source_hash: afdae4d70566f95d3cc9ca79a8317e50130eafddb2525be3569e2f6c9b969b16
 translation_status: current
 ---
 
@@ -196,6 +196,16 @@ View Motion 与 DSL Lifecycle 观察。可编译的[导航教程](../tutorials/n
 运行 `./gradlew :viewcompose-navigation-core:test :viewcompose-navigation-android:testDebugUnitTest`
 执行确定性架构测试。只有指南中的真实返回、重建、Predictive Back 和失败路径也通过后，才能
 接受设备行为。
+
+自适应示例从保留的所有者存储中读取状态，独立核对可见视图。旋转屏幕后，即使隐藏条目没有参与组合，
+也要比较逻辑条目标识和存储对象引用。永久出栈后必须确认所有者已销毁。系统导航示例还分别核对条目和
+导航图的 `ViewModel` 引用及各项计数。离开结算流程的最后一个页面后，两个模型都应清理，
+再次进入时必须取得新标识和新模型。
+
+进程恢复用例在独立任务中创建两个栈。系统结束后台进程后，用新进程恢复原任务。先核对原活动栈和选择历史，
+再依次访问两个恢复的栈，读取保存值。每个栈的顶层页面覆盖在前一个页面上，让两个页面都能报告状态。
+只有首次启动可以写入初值。比较时仅排除进程号，逐一核对条目和导航图的标识、参数及保存值。
+这项检查验证对象重建，配置变更时的对象复用另行验证。实测范围见[设备结果](../project/capability-verification.md)。
 
 已接受的测试增量、真机结果、局限与最终处置均在
 [已归档导航计划](https://github.com/ViewCompose/ViewCompose/blob/main/docs/archive/navigation-lifecycle-and-scene-evolution.md)中解释；
