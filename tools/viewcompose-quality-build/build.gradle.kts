@@ -10,6 +10,9 @@ kotlin {
 group = "com.viewcompose.quality"
 
 dependencies {
+    // Only the isolated platform check and its tests load the compiler.
+    compileOnly("org.jetbrains.kotlin:kotlin-compiler-embeddable:$embeddedKotlinVersion") { isTransitive = false }
+    testImplementation("org.jetbrains.kotlin:kotlin-compiler-embeddable:$embeddedKotlinVersion") { isTransitive = false }
     testImplementation(gradleTestKit())
     testImplementation("junit:junit:4.13.2")
 }

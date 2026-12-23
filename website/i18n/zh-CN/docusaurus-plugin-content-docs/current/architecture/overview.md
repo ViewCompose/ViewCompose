@@ -1,6 +1,6 @@
 ---
 translation_source: architecture/overview.md
-translation_source_hash: 5d8af889f8a8474132344a1b614b3ff8f8d3edabb906c79d3d48332a4839a9ae
+translation_source_hash: acde335457647222e68632d710f30be3025af03c2feebafbd2499180d1f115a0
 translation_status: current
 ---
 
@@ -96,6 +96,14 @@ translation_status: current
 12. 精确发布边记录在
    [`gradle/viewcompose-dependency-contracts.properties`](https://github.com/ViewCompose/ViewCompose/blob/main/gradle/viewcompose-dependency-contracts.properties)，
    并对 Gradle 声明与生成的 Maven 元数据执行门禁。
+
+依赖检查在解析制品之前读取各变体已配置的生产项目依赖及其继承关系。所有变体合并后的图不得成环，
+包括自引用与同层循环，诊断会标明配置名称。仅用于测试和预览执行的配置单独处理。
+依赖替换和外部制品仍需通过消费示例验证。
+
+基础层检查识别 Android 包中 `Context`、`LocaleList`、`Trace`、`Log`、`View` 与 `ViewGroup`
+的直接导入、别名导入和全限定引用。平台声明值如 `android.graphics.Typeface` 和可绘制资源标识仍可使用。
+词法检查跳过注释和字面文本，不解析通配符导入、反射或任意推断出的接收者类型。
 
 ### 2.2 当前架构判断
 

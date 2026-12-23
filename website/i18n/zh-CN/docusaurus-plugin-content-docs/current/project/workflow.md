@@ -1,6 +1,6 @@
 ---
 translation_source: project/workflow.md
-translation_source_hash: a8668ebd71d7670fcbd47cec4769f15b1872ed448a3a3f599a33225182f81957
+translation_source_hash: a8990b3ec47c396c5f9cf6b4f1f4a1ea6d56aa03be4d2ca4aba2cf519084721e
 translation_status: current
 ---
 
@@ -448,7 +448,10 @@ Cache 继续关闭。Configuration Cache 也继续关闭：同一候选在本地
    Presentation 接线只能位于名称明确的 Integration。UI Foundation、Renderer Android、Host
    Android 与中立 Android 聚合模块禁止导入或依赖 Material。
 6. `qaQuick` 中的 `verifyModuleDependencyBoundaries` 与 `verifyDesignSystemIsolation` 是不可豁免
-   硬门禁；禁止只靠 Code Review 口头维持边界。
+   硬门禁。修改检查后运行 `:viewcompose-quality-build:test`。2026-12-23 的 Gradle 用例中，变量声明的
+   越层依赖与同层循环由 0/2 提升至 2/2（提高 100 个百分点，**改善**）。直接声明、条件生效和配置继承
+   的违规依赖均被拦截，关闭条件和仅测试依赖对照通过。基础层别名和全限定执行引用的拦截由 0/2
+   提升至 2/2（提高 100 个百分点）。当前依赖图和合法平台声明通过。新增变体或更新 Kotlin 工具链时重跑。
 7. 公开依赖按 Consumer 暴露而不是实现便利性分类：public/protected 签名类型与明确的入口聚合使用
    `api`；完全属于私有实现的依赖使用 `implementation`。caller-owned 平台集成是唯一例外，且
    必须在模块手册与外部 Consumer 测试中写明，不能根据已有 `implementation` 声明反推。

@@ -82,6 +82,8 @@ class ArchitectureGateParityTest {
                 runtimeModuleLayers = mapOf("viewcompose-runtime" to "kernel"),
                 allowedDependencyLayers = mapOf("kernel" to setOf("kernel")),
                 toolingModules = emptySet(),
+                declaredModules = setOf("viewcompose-runtime"),
+                projectEdges = listOf(ProjectEdge("viewcompose-runtime", "implementation", "app")),
             )
         }
     }
@@ -152,6 +154,57 @@ class ArchitectureGateParityTest {
         val diagnostic = outcome.diagnostics.single()
         assertTrue(diagnostic.contains("forbidden Material project dependency 'viewcompose-material3'"))
         assertTrue(diagnostic.contains("neutral module cannot depend on named design system"))
+    }
+
+    @Test
+    fun `Foundation rejects aliases qualified types and direct native calls with source lines`() {
+        val kotlin = "viewcompose-ui-foundation/src/main/kotlin/Bad.kt"
+        val java = "viewcompose-ui-foundation/src/main/java/Bad.java"
+        val repository = fixtureRepository(
+            kotlin to """
+                package demo
+                import android.view.ViewGroup as NativeGroup
+                fun run(group: NativeGroup) = group.removeAllViews()
+                fun clear(group: android.view.ViewGroup) = group.removeAllViews()
+                val text = "${'$'}{android.util.Log.d("tag", "message")}"
+                fun trace() = android /* platform */ .os.`Trace`.endSection()
+            """.trimIndent(),
+            java to "import static android.util.Log.d;\nclass Bad { android.view.View view; }",
+        )
+        val outcome = ArchitectureGateVerifiers.verifyUiFoundationPlatformBoundary(
+            repository, sourceSetDirectories(repository),
+        )
+        val diagnostics = outcome.diagnostics.joinToString()
+        listOf(
+            "$kotlin:2" to "android.view.ViewGroup",
+            "$kotlin:4" to "android.view.ViewGroup",
+            "$kotlin:5" to "android.util.Log",
+            "$kotlin:6" to "android.os.Trace",
+            "$java:1" to "android.util.Log",
+            "$java:2" to "android.view.View",
+        ).forEach { (path, type) ->
+            assertTrue(diagnostics, diagnostics.lineSequence().any { path in it && "'$type'" in it })
+        }
+    }
+
+    @Test
+    fun `Foundation permits platform values comments literals and names with shared prefixes`() {
+        val repository = fixtureRepository(
+            "viewcompose-ui-foundation/src/main/kotlin/Good.kt" to """
+                package demo
+                import android.graphics.Typeface
+                import android.view.ViewConfiguration
+                // android.content.Context
+                /* android.os.Trace /* android.view.View */ */
+                val sample = "android.util.Log.d()"
+                val font: Typeface? = null
+                val icon = android.R.drawable.ic_menu_close_clear_cancel
+            """.trimIndent(),
+        )
+        val outcome = ArchitectureGateVerifiers.verifyUiFoundationPlatformBoundary(
+            repository, sourceSetDirectories(repository),
+        )
+        assertTrue(outcome.diagnostics.toString(), outcome.succeeded)
     }
 
     private fun fixtureRepository(vararg files: Pair<String, String>): File {

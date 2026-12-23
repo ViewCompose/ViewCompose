@@ -137,6 +137,18 @@ layer when the dependency contract permits it; lower layers never depend on a hi
    [`gradle/viewcompose-dependency-contracts.properties`](https://github.com/ViewCompose/ViewCompose/blob/main/gradle/viewcompose-dependency-contracts.properties)
    and are enforced against Gradle declarations and generated Maven metadata.
 
+The dependency gate checks configured production project declarations and inherited buckets
+across variants before artifact resolution. It rejects cycles in their union, including self
+dependencies and same-layer components. Diagnostics identify the configurations. Test-only
+and Preview execution configurations stay separate. Resolution substitutions and external
+artifacts still need consumer checks.
+
+The Foundation gate recognizes direct imports, aliases and qualified references to
+`Context`, `LocaleList`, `Trace`, `Log`, `View` and `ViewGroup` in their Android packages.
+Platform declarations such as `android.graphics.Typeface` and drawable IDs remain valid.
+The lexical check skips comments and literal text. It does not resolve wildcard imports,
+reflection or arbitrary inferred receiver types.
+
 ### 2.2 Architectural assessment
 
 The project is a maintainable View-based declarative UI v1:

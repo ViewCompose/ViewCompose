@@ -121,7 +121,10 @@ Extensions must also remain spec-only:
 ## 8. Regression prevention
 
 1. Unit tests cover strict `requireSpec<T>()` reads and failure diagnostics.
-2. Static guard tests scan framework production source and reject a returning `Props` system.
+2. `PropsRegressionGuardTest` scans configured main Kotlin and Java sources in Renderer, UI
+   Foundation, Material overlay and Runtime. Every module must contribute files. It rejects
+   `Props`, `PropKeys`, `TypedPropKeys` and `node.props` by spelling. Review new representations
+   separately.
 3. Architecture and workflow reviews treat NodeSpec-only as a required checkpoint.
 
 ## 9. Related documents

@@ -1,6 +1,6 @@
 ---
 translation_source: architecture/node-spec.md
-translation_source_hash: 55bd1b1342d0936b2470c34c91529c65d72b9f67698c8dd2fce00afdb63852f1
+translation_source_hash: d3d48e039ac1b29fec413d1fb25f91c83ca007edc43ee0398428f2ade9c35e53
 translation_status: current
 ---
 
@@ -91,7 +91,9 @@ Modifier 契约提供精确 Shadow 与 Elevation，因为 Renderer 已经以通�
 ## 8. 防回归机制
 
 1. 单测已覆盖 `requireSpec<T>()` 的严格读取与失败提示。
-2. 静态守卫测试扫描 framework 主源码，拦截 `Props` 体系回流。
+2. `PropsRegressionGuardTest` 扫描渲染器、界面基础层、Material 覆盖层和运行时配置的主源码目录。
+   每个模块都必须有 Kotlin 或 Java 源码。检查按拼写拦截 `Props`、`PropKeys`、`TypedPropKeys`
+   与 `node.props`，新增表示方式仍需单独审查。
 3. 架构/流程文档将 NodeSpec-only 作为 review 必查项。
 
 ## 9. 关联文档
