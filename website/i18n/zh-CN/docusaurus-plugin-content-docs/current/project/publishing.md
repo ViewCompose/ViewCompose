@@ -19,7 +19,7 @@ validation:
   - cd tools/viewcompose-studio-plugin && ./gradlew prepareMarketplaceRelease
 lifecycle: 产物身份、发布规划、依赖暴露、签名、远端发布、来源或 Marketplace 操作发生变化时同步更新。
 translation_source: project/publishing.md
-translation_source_hash: 39f8726bf56e7e99e2fc16db5fe5d43fdeb28ea20bd9b4276b38eaa706ae0419
+translation_source_hash: 0a0908fbc806f8adf473ad436d4ccf6f1ab50d06ce024939d1417c0fc3621872
 translation_status: current
 ---
 
@@ -379,8 +379,15 @@ Host DSL 必需的 ViewCompose 基础模块。
 ```
 
 这些命令分别发布并验证独立集合、检查已有仓库、验证主制品及其源码、文档、依赖、校验和与签名，
-最后用本地 Maven 仓库构建六个隔离的消费示例。纯 JVM 核心、Android 中立宿主、Material 宿主、
-One UI 覆盖层、引擎和功能模块均使用生产方版本目录中的 Kotlin 插件。Android 示例保留 AGP 8.13.2。
+用本地 Maven 仓库构建八个隔离的消费示例。JVM 核心和 Worker Host、Android 中立宿主、Material 宿主、
+One UI 覆盖层、中立覆盖层、引擎和功能模块均使用生产方版本目录中的 Kotlin 插件。Android 示例沿用
+AGP 8.13.2。两个单一制品示例将编译警告视为错误，不引入聚合包、测试类路径或缺失类型的显式依赖。
+
+2026-12-23 在 Kotlin 2.2.10 与 JDK 21 下，使用 `c987ebde` 的本地元数据时，两个新增示例均未通过。
+Worker Host 缺少返回类型，中立覆盖层提供方的父接口不可访问。公开 Preview Core 与 Host Android 后，
+无警告编译从 0/2 提高到 2/2（提高 100 个百分点，**改善**）。Gradle 模块元数据与单独仅读取 POM 的验证
+结果相同，常规解析下八个示例全部组装成功。结果限于本地发布，正式发布前还需复核所选坐标。
+历史版本的元数据保持不变。
 
 2026-12-22 将两个插件从 Kotlin 2.0.21 切换到 2.2.10 后，清理后编译的成功数从 0/11 提高到
 11/11（提高 100 个百分点，**改善**），六个示例全部组装成功。本地发布后运行以下反例，

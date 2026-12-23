@@ -18,7 +18,7 @@ application {
 }
 
 dependencies {
-    implementation(project(":viewcompose-preview-core"))
+    api(project(":viewcompose-preview-core"))
     implementation(libs.paparazzi.worker)
 
     testImplementation(libs.junit)

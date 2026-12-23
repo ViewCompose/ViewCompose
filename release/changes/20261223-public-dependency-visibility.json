@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "summary": "Expose Preview Core and Host Android to callers of the Worker Host result and neutral overlay provider through the published compile classpath.",
+  "changes": [
+    {
+      "artifact": "viewcompose-overlay-android",
+      "impact": "fix"
+    },
+    {
+      "artifact": "viewcompose-preview-worker-host",
+      "impact": "fix"
+    }
+  ],
+  "ignored": [
+    {
+      "artifact": "viewcompose-renderer-android",
+      "reason": "Only unit-test inputs and guard execution change. Renderer production sources, publication metadata, dependencies and public contracts are unchanged."
+    }
+  ]
+}

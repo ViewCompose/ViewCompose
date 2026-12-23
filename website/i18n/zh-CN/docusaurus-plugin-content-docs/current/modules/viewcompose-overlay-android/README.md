@@ -1,6 +1,6 @@
 ---
 translation_source: modules/viewcompose-overlay-android/README.md
-translation_source_hash: 7e8ae6b98b81385ed5b4716922adfb237326c0b1c67c04b45f270e2ba6629bba
+translation_source_hash: ba5352431838fc7a25e18d1e92554f9fa8f983e81ee8739ef76827285a89e32d
 translation_status: current
 ---
 
@@ -27,7 +27,9 @@ dependencies {
   传输语义。
 - 平台：Android Library，`minSdk 24`、`compileSdk 36`、Java 11 Bytecode。
 - API 依赖：UI Contract 与 UI Foundation，因为公开 API 暴露其容器和 Overlay 契约。
-- 实现依赖：Host Android；不允许依赖具名设计系统。
+- 当前源码还通过 `api` 公开 Host Android，因为 `AndroidOverlayHostFactoryProvider`
+  实现了它的公开接口。若所用版本仅在运行时引入 Host Android，直接使用提供方的调用者还需显式声明
+  匹配版本的 Host Android。不得依赖具名设计系统。
 
 应用通常从 `viewcompose-android` 传递获得本产物。只有自定义底层 Host 或设计系统 Adapter
 才应直接依赖它。

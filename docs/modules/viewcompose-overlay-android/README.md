@@ -41,7 +41,10 @@ dependencies {
 - Platform: Android library, `minSdk 24`, `compileSdk 36`, and Java 11 bytecode.
 - API dependencies: UI Contract and UI Foundation because their container and overlay contracts
   appear in public APIs.
-- Implementation dependency: Host Android. No named design-system dependency is permitted.
+- The current checkout also exposes Host Android through `api` because
+  `AndroidOverlayHostFactoryProvider` implements its public provider interface. With the
+  earlier runtime-only metadata, direct provider callers must also declare a matching Host
+  Android dependency. No named design-system dependency is permitted.
 
 Applications normally receive this artifact transitively from `viewcompose-android`. Depend on it
 directly only for a custom low-level host or custom design-system adapter.
