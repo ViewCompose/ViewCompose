@@ -1,6 +1,6 @@
 ---
 translation_source: project/documentation-site.md
-translation_source_hash: 79eb03ae512a4a25485bc61f5f273972065731d0f7e793089015c67c1a75fdbe
+translation_source_hash: 8a386ce4a666205531826482d7eefedfb8c481865563c02aaf22d30cde35aed6
 translation_status: current
 ---
 
@@ -153,6 +153,10 @@ accessible name、图片替代文本、表头、iframe title 和重复 ID；重�
 Docusaurus 的 fixed 移动端侧栏和遮罩限制在导航栏高度内。同一限制也适用于导航栏伪元素：部分
 浏览器的合成顺序会把定位滤镜层绘制到普通流中的菜单按钮与品牌标题上方，同时仍显示定位的搜索框。
 因此导航栏只使用普通背景，不再增加模糊图层。
+
+源码检查 `npm run test:scripts` 无需安装站点依赖。先执行 `npm ci` 后，`npm run build`
+和 `npm run build:prepared` 都会在生成页面前强制执行 `npm run test:site`，使用实际的
+HTML 解析器验证转义文本、换行和高亮。
 
 历史手册转为静态页面后，构建步骤只移除仅含文本的冗余 Prism 标记，包括普通文本以及与所在行内联
 颜色相同的标点和运算符。独立配色、其他属性、嵌套标记和换行保持不变，按源码位置处理以保留原始

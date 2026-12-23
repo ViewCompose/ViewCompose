@@ -123,7 +123,9 @@ test('documentation CI restores only main-owned API output and prepares the site
   assert.doesNotMatch(documentationWork, /run: npm run typecheck\s*$/mu);
   assert.doesNotMatch(documentationWork, /run: npm run build\s*$/mu);
   assert.equal(packageJson.scripts['typecheck:prepared'], 'tsc');
-  assert.equal(packageJson.scripts['build:prepared'], 'node scripts/build-site.mjs');
+  assert.equal(packageJson.scripts.build, 'npm run build:prepared');
+  assert.equal(packageJson.scripts['build:prepared'], 'npm run test:site && node scripts/build-site.mjs');
+  assert.equal(packageJson.scripts['test:site'], 'node --test scripts/__tests__/site/*.test.mjs');
   assert.match(packageJson.scripts['prepare:site'], /verify:languages/u);
   assert.match(packageJson.scripts['prepare:site'], /verify:translations/u);
 });

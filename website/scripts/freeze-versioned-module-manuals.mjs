@@ -1,6 +1,5 @@
 import {readFile, rm, writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
-import {load} from 'cheerio';
 import {buildDir, collectFiles, relativeBuildPath} from './site-quality-lib.mjs';
 import {loadDocumentationReleases} from './documentation-releases.mjs';
 
@@ -21,7 +20,10 @@ function manualPath(buildDirectory, locale, {artifact, version}) {
 
 // Only frozen manuals have no hydration tree to reconcile. Use source offsets so removing a
 // redundant wrapper cannot reserialize links, entities, whitespace or unrelated inline scripts.
-function compactStaticCode(source) {
+async function compactStaticCode(source) {
+  if (!source.includes('prism-code')) return source;
+  // Source-only verification runs without the website's installed dependencies.
+  const {load} = await import('cheerio');
   const $ = load(source, {sourceCodeLocationInfo: true});
   let output = '';
   let cursor = 0;
@@ -41,10 +43,11 @@ function compactStaticCode(source) {
   return output + source.slice(cursor);
 }
 
-export function freezeVersionedManualHtml(source) {
+export async function freezeVersionedManualHtml(source) {
   const withoutHydration = source.replace(externalScriptPattern, '');
   if (withoutHydration.includes(`<html ${staticManualMarker}`)) return withoutHydration;
-  return compactStaticCode(withoutHydration).replace('<html ', `<html ${staticManualMarker}=true `);
+  const compacted = await compactStaticCode(withoutHydration);
+  return compacted.replace('<html ', `<html ${staticManualMarker}=true `);
 }
 
 export async function freezeVersionedModuleManuals({
@@ -59,7 +62,7 @@ export async function freezeVersionedModuleManuals({
     for (const entry of releases.entries) {
       const path = manualPath(buildDirectory, locale, entry);
       const source = await readFile(path, 'utf8');
-      const frozen = freezeVersionedManualHtml(source);
+      const frozen = await freezeVersionedManualHtml(source);
       if (frozen === source) {
         throw new Error(`Versioned module manual has no hydration payload to freeze: ${path}`);
       }

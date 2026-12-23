@@ -205,6 +205,11 @@ compositing can paint a positioned filter layer above the in-flow menu toggle an
 leaving the positioned search input visible. The navbar therefore uses its ordinary background
 without a blur layer.
 
+The source tests in `npm run test:scripts` run without installed site packages. Both
+`npm run build` and `npm run build:prepared` require `npm ci` and run `npm run test:site`
+before generating pages. This second suite checks the actual HTML parser on escaped
+text, line breaks and highlighting.
+
 After freezing a historical manual, the build unwraps text-only Prism spans for plain
 text and for punctuation or operators with the same inline color as their line. It keeps
 distinct highlighting, attributes, nested markup and line breaks. Source offsets preserve
