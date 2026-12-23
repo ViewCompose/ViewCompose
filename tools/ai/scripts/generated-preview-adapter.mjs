@@ -12,6 +12,7 @@ import {
   loadKnowledgeManifest,
   toolCacheRoot,
   toolResult,
+  userCacheDirectory,
   utf8Bytes,
 } from './tool-core.mjs';
 
@@ -618,7 +619,10 @@ async function ensureContainedDirectory(repository, directory) {
       throw error;
     });
     if (!metadata) {
-      await mkdir(current);
+      // A concurrent first request may have created this segment. Always verify its type.
+      await mkdir(current).catch((error) => {
+        if (error.code !== 'EEXIST') throw error;
+      });
       metadata = await lstat(current);
     }
     if (!metadata.isDirectory() || metadata.isSymbolicLink()) {
@@ -659,6 +663,13 @@ async function persistImmutableInput(path, content) {
 }
 
 async function stagePlan(plan, repository, cacheRoot) {
+  if (repository === toolCacheRoot()) {
+    // Generated Preview can run before the compiler populates the shared execution cache.
+    // Create only the OS cache base recursively and check every tool-owned segment in order.
+    const base = userCacheDirectory();
+    await mkdir(base, {recursive: true});
+    await ensureContainedDirectory(base, repository);
+  }
   const requestRoot = resolve(cacheRoot, plan.requestFingerprint);
   const inputDirectory = resolve(requestRoot, 'input');
   await ensureContainedDirectory(repository, inputDirectory);

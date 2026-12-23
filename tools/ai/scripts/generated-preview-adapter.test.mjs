@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {mkdir, mkdtemp, readFile, rm, symlink, writeFile} from 'node:fs/promises';
+import {mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {resolve} from 'node:path';
 import test from 'node:test';
@@ -10,6 +10,7 @@ import {
   validateGeneratedPreviewRequest,
 } from './generated-preview-adapter.mjs';
 import {PREVIEW_COMPILER_LANE, RENDER_LANE} from './preview-adapter.mjs';
+import {toolCacheRoot} from './tool-core.mjs';
 
 const fixtureRoot = new URL('../evaluation/fixtures/xml/', import.meta.url);
 const visualFixtureRoot = new URL('../evaluation/fixtures/visual/', import.meta.url);
@@ -234,6 +235,48 @@ test('denies caller-selected build execution fields at the adapter boundary', as
   const result = await validateGeneratedPreviewRequest(request);
   assert.equal(result.status, 'invalid');
   assert.equal(result.diagnostic.code, 'VC-AI-PREVIEW-BUILD-SELECTION-DENIED');
+});
+
+test('generated Preview can be the first tool in an empty user cache', async (context) => {
+  const home = await mkdtemp(resolve(tmpdir(), 'viewcompose-first-preview-'));
+  context.after(() => rm(home, {recursive: true, force: true}));
+  const cache = resolve(home, 'new-cache');
+  const requested = JSON.parse(await fixture('generated-preview/login.preview-request.json'));
+  const input = {
+    generatedKotlin: await fixture('login.viewcompose.kt'),
+    generationReport: loginReport(),
+    previewBindings: requested.bindings,
+  };
+  // Isolate both Linux/XDG and macOS home resolution from the developer's actual cache.
+  for (const [key, value] of Object.entries({HOME: home, XDG_CACHE_HOME: cache})) {
+    const original = process.env[key];
+    context.after(() => {
+      if (original === undefined) delete process.env[key];
+      else process.env[key] = original;
+    });
+    process.env[key] = value;
+  }
+  const base = process.platform === 'darwin' ? resolve(home, 'Library/Caches') : cache;
+  const root = resolve(base, 'viewcompose/ai-tooling/execution-v1');
+  assert.equal(toolCacheRoot(), root);
+  const stop = {status: 'blocked', diagnostics: []};
+  const render = async ({targetId}, {repository, targets}) => {
+    assert.equal(repository, root);
+    const source = resolve(root, targets[targetId].projectDirectory, 'input/GeneratedView.kt');
+    assert.equal(await readFile(source, 'utf8'), input.generatedKotlin);
+    return stop;
+  };
+  assert.equal(await renderGeneratedPreview(input, {render}), stop);
+  assert.equal(await renderGeneratedPreview(input, {render}), stop);
+
+  const owned = resolve(base, 'viewcompose');
+  await rm(owned, {recursive: true});
+  const external = resolve(home, 'external');
+  await mkdir(external);
+  await symlink(external, owned, 'dir');
+  const denied = await renderGeneratedPreview(input, {render});
+  assert.equal(denied.diagnostics[0].code, 'VC-AI-RENDER-CACHE-POISONED');
+  assert.deepEqual(await readdir(external), []);
 });
 
 test('stages immutable source and accepts only complete pinned render evidence', async (context) => {
