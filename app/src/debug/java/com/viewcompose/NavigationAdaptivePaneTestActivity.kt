@@ -8,9 +8,7 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.TextView
 import androidx.activity.ComponentActivity
-import androidx.lifecycle.Lifecycle
 import com.viewcompose.material3.android.setMaterial3UiContent
-import com.viewcompose.lifecycle.LocalLifecycleOwner
 import com.viewcompose.navigation.NavHost
 import com.viewcompose.navigation.NavHostController
 import com.viewcompose.navigation.NavPanePolicy
@@ -29,12 +27,6 @@ import com.viewcompose.ui.foundation.Text
  * asserting only pure model state.
  */
 class NavigationAdaptivePaneTestActivity : ComponentActivity() {
-    /**
-     * 按 route 记录 destination 的 lifecycle owner，供旋转后断言 CREATED/RESUMED 状态。
-     * Records destination lifecycle owners by route so rotation tests can assert CREATED/RESUMED states.
-     */
-    private val lifecycleByRoute = linkedMapOf<String, androidx.lifecycle.LifecycleOwner>()
-
     lateinit var navController: NavHostController
         private set
 
@@ -71,7 +63,6 @@ class NavigationAdaptivePaneTestActivity : ComponentActivity() {
                 systemBackEnabled = true,
                 overlayHostFactory = { OverlayHostDefaults.noOp },
             ) { entry ->
-                lifecycleByRoute[entry.route.name] = checkNotNull(LocalLifecycleOwner.current)
                 Text(statusText(entry.route.name))
             }
         }
@@ -101,14 +92,6 @@ class NavigationAdaptivePaneTestActivity : ComponentActivity() {
                 ?.takeIf { container -> container.visibility == View.VISIBLE }
                 ?.let { route }
         }
-    }
-
-    /**
-     * 返回指定 route 当前绑定的 lifecycle 状态。
-     * Returns the lifecycle state currently bound to the given route.
-     */
-    fun lifecycleState(route: String): Lifecycle.State? {
-        return lifecycleByRoute[route]?.lifecycle?.currentState
     }
 
     /**
