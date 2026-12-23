@@ -1654,12 +1654,8 @@ internal fun UiTreeBuilder.AnimationPage(
 
 private fun UiTreeBuilder.AnimationContentSizePage(scenario: DemoScenarioSpec?) {
     val expandedState = remember { mutableStateOf(false) }
-    Column(
-        spacing = 12.dp,
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(12.dp),
-    ) {
+    val wide = isShortWideWindow()
+    val controls: UiTreeBuilder.() -> Unit = {
         Text(
             text = stringResource(
                 scenario?.titleRes ?: R.string.demo_scenario_animation_content_size_title,
@@ -1710,10 +1706,11 @@ private fun UiTreeBuilder.AnimationContentSizePage(scenario: DemoScenarioSpec?) 
                 .fillMaxWidth()
                 .animationScenarioTarget(scenario, DemoAutomationRole.Reset),
         )
+    }
+    val stage: UiTreeBuilder.(Modifier) -> Unit = { modifier ->
         Surface(
             variant = SurfaceVariant.Variant,
-            modifier = Modifier
-                .fillMaxWidth()
+            modifier = modifier
                 .animateContentSize(animationSpec = spring())
                 .padding(10.dp)
                 .animationScenarioTarget(scenario, DemoAutomationRole.Target),
@@ -1732,6 +1729,18 @@ private fun UiTreeBuilder.AnimationContentSizePage(scenario: DemoScenarioSpec?) 
                     Text(text = stringResource(R.string.demo_animation_specs_size_content_c))
                 }
             }
+        }
+    }
+    val page = Modifier.fillMaxSize().padding(12.dp)
+    if (wide) {
+        Row(spacing = 12.dp, modifier = page) {
+            Column(spacing = 6.dp, modifier = Modifier.weight(1f), content = controls)
+            stage(Modifier.weight(1f))
+        }
+    } else {
+        Column(spacing = 12.dp, modifier = page) {
+            controls()
+            stage(Modifier.fillMaxWidth())
         }
     }
 }

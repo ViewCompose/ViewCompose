@@ -3,6 +3,7 @@ package com.viewcompose
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Rect
@@ -20,6 +21,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewParent
 import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.TextView
@@ -343,7 +345,7 @@ internal fun Activity.requireTextViewByTestTag(tag: String): TextView {
  */
 internal fun Activity.requireViewByTestTagVisible(
     tag: String,
-    maxScrollAttempts: Int = 24,
+    maxScrollAttempts: Int? = null,
 ): View {
     val root = findViewById<ViewGroup>(android.R.id.content)
     fun visibleTaggedView(): View? {
@@ -356,7 +358,10 @@ internal fun Activity.requireViewByTestTagVisible(
         .forEach { recyclerView ->
             val delta = (recyclerView.height * 0.7f).toInt().coerceAtLeast(1)
             fun scrollUntilVisible(direction: Int): View? {
-                repeat(maxScrollAttempts) {
+                // Short windows can require several swipes per item. Stop at the list edge
+                // and bound the search even when the adapter appends items as it scrolls.
+                val itemCount = recyclerView.adapter?.itemCount ?: 0
+                repeat(maxScrollAttempts ?: (itemCount * 3).coerceIn(24, 96)) {
                     visibleTaggedView()?.let { return it }
                     if (!recyclerView.canScrollVertically(direction)) {
                         return null
@@ -390,7 +395,7 @@ internal fun Activity.requireViewsByTestTagVisible(tag: String): List<View> {
  */
 internal fun Activity.requireTextViewByTestTagVisible(
     tag: String,
-    maxScrollAttempts: Int = 24,
+    maxScrollAttempts: Int? = null,
 ): TextView {
     val view = requireViewByTestTagVisible(tag, maxScrollAttempts)
     assertTrue("Expected testTag=$tag to map to TextView, but was ${view.javaClass.simpleName}", view is TextView)
@@ -462,10 +467,7 @@ internal fun Activity.tapTextView(text: String) {
     tapView(requireNotNull(current))
 }
 
-/**
- * 向 testTag 中心注入一段真实拖拽手势。
- * Injects a real drag gesture starting at the center of the tagged View.
- */
+/** Starts the gesture in the visible part of the tagged view. */
 internal fun Activity.dragByTestTag(
     tag: String,
     deltaX: Float,
@@ -485,6 +487,19 @@ internal fun Activity.dragScenarioViewById(
     dragView(requireScenarioViewByIdVisible(id), deltaX, deltaY, steps)
 }
 
+internal fun View.visibleScreenBounds(): Rect {
+    val local = Rect()
+    check(isShown && getLocalVisibleRect(local) && !local.isEmpty) {
+        "No visible gesture bounds for $this"
+    }
+    val location = IntArray(2)
+    getLocationOnScreen(location)
+    local.offset(location[0], location[1])
+    val window = Rect().also(::getWindowVisibleDisplayFrame)
+    check(local.intersect(window)) { "Target $local outside the visible window $window" }
+    return local
+}
+
 private fun Activity.dragView(
     view: View,
     deltaX: Float,
@@ -492,12 +507,15 @@ private fun Activity.dragView(
     steps: Int,
 ) {
     assertTrue("Expected drag steps >= 2", steps >= 2)
-    val location = IntArray(2)
-    view.getLocationOnScreen(location)
-    val startX = location[0] + view.width * 0.5f
-    val startY = location[1] + view.height * 0.5f
-    val endX = startX + deltaX
-    val endY = startY + deltaY
+    val bounds = view.visibleScreenBounds()
+    val window = Rect().also(view::getWindowVisibleDisplayFrame)
+    val startX = bounds.exactCenterX()
+    val startY = bounds.exactCenterY()
+    val endX = (startX + deltaX).coerceIn(window.left + 1f, window.right - 1f)
+    val endY = (startY + deltaY).coerceIn(window.top + 1f, window.bottom - 1f)
+    check((endX - startX) * deltaX + (endY - startY) * deltaY > 0f) {
+        "No usable drag path from $bounds inside $window"
+    }
     val downTime = SystemClock.uptimeMillis()
     dispatchGestureEvent(
         downTime = downTime,
@@ -669,12 +687,16 @@ internal fun Activity.focusInputByTestTag(tag: String) {
 internal fun Activity.focusInputByScenarioViewId(@IdRes id: Int) {
     val host = findViewById<View>(id)
     assertNotNull("Expected scenario resource target: $id", host)
-    val input = findFirstEditText(host!!)
-    assertNotNull("Expected EditText descendant for scenario resource ID: $id", input)
-    assertTrue("Expected EditText to accept focus for scenario resource ID: $id", input!!.requestFocus())
+    val input = checkNotNull(findFirstEditText(host!!)) { "Missing editor for resource ID: $id" }
+    // A full-screen extract editor hides the app. This probe measures in-window focus follow.
+    if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+        input.imeOptions = input.imeOptions or EditorInfo.IME_FLAG_NO_FULLSCREEN or EditorInfo.IME_FLAG_NO_EXTRACT_UI
+    }
+    assertTrue("Expected EditText to accept focus for scenario resource ID: $id", input.requestFocus())
     input.post {
+        // Android can suppress implicit keyboard requests in landscape even with editor focus.
         val inputMethodManager = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-        inputMethodManager.showSoftInput(input, InputMethodManager.SHOW_IMPLICIT)
+        inputMethodManager.showSoftInput(input, 0)
     }
 }
 

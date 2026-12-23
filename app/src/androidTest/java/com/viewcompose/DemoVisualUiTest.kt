@@ -2,10 +2,13 @@ package com.viewcompose
 
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import android.graphics.Rect
 import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.RippleDrawable
 import android.os.SystemClock
+import android.util.Log
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -17,6 +20,7 @@ import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.viewcompose.demo.contract.EXTRA_DEMO_SCENARIO_ID
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -35,7 +39,7 @@ class DemoVisualUiTest {
         launchDemoScenarioActivity(
             LayoutsActivity::class.java,
             "layout.scroll",
-        ).use { scenario ->
+        ).useVisualViewport { scenario ->
             waitForUiIdle()
             var startX = 0
             var startY = 0
@@ -45,15 +49,14 @@ class DemoVisualUiTest {
                     DemoLayoutsTestTags.LAYOUTS_SCROLLABLE_COLUMN,
                 ) as NestedScrollView
                 assertTrue("Expected ScrollableColumn content to overflow", scrollView.canScrollVertically(1))
-                val location = IntArray(2)
-                scrollView.getLocationOnScreen(location)
-                startX = location[0] + scrollView.width / 2
-                startY = location[1] + scrollView.height * 3 / 4
-                endY = location[1] + scrollView.height / 4
+                val bounds = scrollView.visibleScreenBounds()
+                startX = bounds.centerX()
+                startY = bounds.top + bounds.height() * 3 / 4
+                endY = bounds.top + bounds.height() / 4
+                assertTrue("Expected a visible swipe path in $bounds", startY > endY)
             }
-            androidx.test.uiautomator.UiDevice.getInstance(
-                androidx.test.platform.app.InstrumentationRegistry.getInstrumentation(),
-            ).swipe(startX, startY, startX, endY, 12)
+            val device = androidx.test.uiautomator.UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+            assertTrue("Device rejected the vertical swipe", device.swipe(startX, startY, startX, endY, 12))
             waitForUiIdle()
             scenario.onActivity { activity ->
                 val scrollView = activity.requireViewByTestTag(
@@ -72,7 +75,7 @@ class DemoVisualUiTest {
         launchDemoScenarioActivity(
             LayoutsActivity::class.java,
             "layout.linear",
-        ).use { scenario ->
+        ).useVisualViewport { scenario ->
             waitForUiIdle()
             captureDeviceScreenshot("layouts-benchmark-light")
             scenario.onActivity { activity ->
@@ -95,7 +98,7 @@ class DemoVisualUiTest {
         launchDemoScenarioActivity(
             CollectionsActivity::class.java,
             "collection.controls",
-        ).use { scenario ->
+        ).useVisualViewport { scenario ->
             waitForUiIdle()
             captureDeviceScreenshot("collections-benchmark-light")
             scenario.onActivity { activity ->
@@ -141,7 +144,7 @@ class DemoVisualUiTest {
         launchDemoScenarioActivity(
             CollectionsActivity::class.java,
             "collection.lazy-list",
-        ).use { scenario ->
+        ).useVisualViewport { scenario ->
             waitForUiIdle()
             scenario.onActivity { activity ->
                 val toggle = activity.requireScenarioViewByIdVisible<TextView>(
@@ -185,7 +188,7 @@ class DemoVisualUiTest {
             activityClass = ActionsActivity::class.java,
             scenarioId = "component.card",
             themeMode = DemoThemeMode.Light,
-        ).use { scenario ->
+        ).useVisualViewport { scenario ->
             waitForUiIdle()
             var beforeElevation = 0f
             var beforeZ = 0f
@@ -220,7 +223,7 @@ class DemoVisualUiTest {
             ModifiersActivity::class.java,
             "modifier.visual",
             themeMode = DemoThemeMode.Light,
-        ).use { scenario ->
+        ).useVisualViewport { scenario ->
             waitForUiIdle()
             captureDeviceScreenshot("modifiers-drawable-background-light")
             scenario.onActivity { activity ->
@@ -249,7 +252,7 @@ class DemoVisualUiTest {
             ModifiersActivity::class.java,
             "modifier.sizing",
             themeMode = DemoThemeMode.Light,
-        ).use { scenario ->
+        ).useVisualViewport { scenario ->
             waitForUiIdle()
             scenario.onActivity { activity ->
                 val target = activity.requireScenarioViewByIdVisible<View>(
@@ -272,7 +275,7 @@ class DemoVisualUiTest {
             ModifiersActivity::class.java,
             "modifier.accessibility",
             themeMode = DemoThemeMode.Light,
-        ).use { scenario ->
+        ).useVisualViewport { scenario ->
             waitForUiIdle()
             scenario.onActivity { activity ->
                 val accessibilityTarget = activity.requireScenarioViewByIdVisible<View>(
@@ -301,7 +304,7 @@ class DemoVisualUiTest {
             InteropActivity::class.java,
             "interop.android-view",
             themeMode = DemoThemeMode.Light,
-        ).use { scenario ->
+        ).useVisualViewport { scenario ->
             waitForUiIdle()
             captureDeviceScreenshot("interop-benchmark-light")
             var mountedNativeView: TextView? = null
@@ -368,24 +371,18 @@ class DemoVisualUiTest {
         launchDemoScenarioActivity(
             InputActivity::class.java,
             "input.fields",
-        ).use { scenario ->
+        ).useVisualViewport { scenario ->
             waitForUiIdle()
             captureDeviceScreenshot("input-fields-light")
             scenario.onActivity { activity ->
-                val benchmark = activity.requireScenarioViewById<android.widget.TextView>(
-                    R.id.demo_input_fields_primary_action,
-                )
-                val resetBenchmark = activity.requireScenarioViewById<android.widget.TextView>(
-                    R.id.demo_input_fields_reset,
-                )
-                val benchmarkField = activity.requireScenarioViewById<View>(
-                    R.id.demo_input_fields_target,
-                )
-                assertViewFullyVisible(benchmark)
-                assertViewFullyVisible(resetBenchmark)
-                assertViewFullyVisible(benchmarkField)
+                val field = activity.requireScenarioViewByIdVisible<View>(R.id.demo_input_fields_target)
+                val benchmark = activity.requireScenarioViewByIdVisible<TextView>(R.id.demo_input_fields_primary_action)
+                val reset = activity.requireScenarioViewByIdVisible<TextView>(R.id.demo_input_fields_reset)
+                assertViewCompletelyVisible(benchmark)
+                assertViewCompletelyVisible(reset)
+                assertViewCompletelyVisible(field)
                 assertTextNotEllipsized(benchmark)
-                assertTextNotEllipsized(resetBenchmark)
+                assertTextNotEllipsized(reset)
             }
         }
     }
@@ -395,7 +392,7 @@ class DemoVisualUiTest {
         launchDemoScenarioActivity(
             FeedbackActivity::class.java,
             "overlay.transient",
-        ).use { scenario ->
+        ).useVisualViewport { scenario ->
             waitForUiIdle()
             scenario.onActivity { activity ->
                 activity.clickScenarioViewById(R.id.demo_overlay_transient_secondary_action)
@@ -438,7 +435,7 @@ class DemoVisualUiTest {
         launchDemoScenarioActivity(
             FeedbackActivity::class.java,
             "overlay.dialog",
-        ).use { scenario ->
+        ).useVisualViewport { scenario ->
             waitForUiIdle()
             var initial = ""
             scenario.onActivity { activity ->
@@ -469,7 +466,7 @@ class DemoVisualUiTest {
         launchDemoScenarioActivity(
             FeedbackActivity::class.java,
             "overlay.menu",
-        ).use { scenario ->
+        ).useVisualViewport { scenario ->
             waitForUiIdle()
             var initial = ""
             scenario.onActivity { activity ->
@@ -507,7 +504,7 @@ class DemoVisualUiTest {
             InputActivity::class.java,
             "input.fields",
             themeMode = DemoThemeMode.Light,
-        ).use { scenario ->
+        ).useVisualViewport { scenario ->
             waitForUiIdle()
             scenario.onActivity { activity ->
                 assertViewFullyVisible(
@@ -523,7 +520,7 @@ class DemoVisualUiTest {
             InputActivity::class.java,
             "input.stress",
             themeMode = DemoThemeMode.Light,
-        ).use { scenario ->
+        ).useVisualViewport { scenario ->
             waitForUiIdle()
             captureDeviceScreenshot("input-stress-light")
             scenario.onActivity { activity ->
@@ -562,7 +559,7 @@ class DemoVisualUiTest {
             InputActivity::class.java,
             "input.focus-follow-scrollable-column",
             themeMode = DemoThemeMode.Light,
-        ).use { scenario ->
+        ).useVisualViewport { scenario ->
             waitForUiIdle()
             assertFocusActionRevealsInput(
                 scenario = scenario,
@@ -577,7 +574,7 @@ class DemoVisualUiTest {
             InputActivity::class.java,
             "input.focus-follow-vertical-pager",
             themeMode = DemoThemeMode.Light,
-        ).use { scenario ->
+        ).useVisualViewport { scenario ->
             waitForUiIdle()
             assertFocusActionRevealsInput(
                 scenario = scenario,
@@ -592,7 +589,7 @@ class DemoVisualUiTest {
             InputActivity::class.java,
             "input.focus-follow-pull-refresh",
             themeMode = DemoThemeMode.Light,
-        ).use { scenario ->
+        ).useVisualViewport { scenario ->
             waitForUiIdle()
             assertFocusActionRevealsInput(
                 scenario = scenario,
@@ -607,7 +604,7 @@ class DemoVisualUiTest {
             InputActivity::class.java,
             "input.focus-follow-lazy-column",
             themeMode = DemoThemeMode.Light,
-        ).use { scenario ->
+        ).useVisualViewport { scenario ->
             waitForUiIdle()
             assertFocusActionRevealsInput(
                 scenario = scenario,
@@ -622,7 +619,7 @@ class DemoVisualUiTest {
             InputActivity::class.java,
             "input.focus-follow-lazy-grid",
             themeMode = DemoThemeMode.Light,
-        ).use { scenario ->
+        ).useVisualViewport { scenario ->
             waitForUiIdle()
             assertFocusActionRevealsInput(
                 scenario = scenario,
@@ -636,7 +633,7 @@ class DemoVisualUiTest {
         launchDemoScenarioActivity(
             LayoutsActivity::class.java,
             "layout.edges",
-        ).use { scenario ->
+        ).useVisualViewport { scenario ->
             waitForUiIdle()
             captureDeviceScreenshot("layouts-edge-light")
             scenario.onActivity { activity ->
@@ -662,7 +659,7 @@ class DemoVisualUiTest {
         launchDemoScenarioActivity(
             LayoutsActivity::class.java,
             "layout.constraint",
-        ).use { scenario ->
+        ).useVisualViewport { scenario ->
             waitForUiIdle()
             captureDeviceScreenshot("layouts-constraint-core-light")
             scenario.onActivity { activity ->
@@ -762,7 +759,7 @@ class DemoVisualUiTest {
         launchDemoScenarioActivity(
             LayoutsActivity::class.java,
             "layout.constraint",
-        ).use { scenario ->
+        ).useVisualViewport { scenario ->
             waitForUiIdle()
             var beforeLeft = 0
             var beforeTop = 0
@@ -787,7 +784,7 @@ class DemoVisualUiTest {
         launchDemoScenarioActivity(
             LayoutsActivity::class.java,
             "layout.constraint",
-        ).use { scenario ->
+        ).useVisualViewport { scenario ->
             waitForUiIdle()
             var initialStatus = ""
             var observedStatus = ""
@@ -829,7 +826,7 @@ class DemoVisualUiTest {
         launchDemoScenarioActivity(
             LayoutsActivity::class.java,
             "layout.constraint",
-        ).use { scenario ->
+        ).useVisualViewport { scenario ->
             waitForUiIdle()
             var ratioBeforeWidth = 0
             var ratioBeforeHeight = 0
@@ -859,7 +856,7 @@ class DemoVisualUiTest {
         launchDemoScenarioActivity(
             LayoutsActivity::class.java,
             "layout.constraint",
-        ).use { scenario ->
+        ).useVisualViewport { scenario ->
             waitForUiIdle()
             var markerBeforeLeft = 0
             var markerBeforeTop = 0
@@ -910,7 +907,7 @@ class DemoVisualUiTest {
         launchDemoScenarioActivity(
             LayoutsActivity::class.java,
             "layout.constraint",
-        ).use { scenario ->
+        ).useVisualViewport { scenario ->
             waitForUiIdle()
             var markerBeforeLeft = 0
             var markerBeforeTop = 0
@@ -935,7 +932,7 @@ class DemoVisualUiTest {
         launchDemoScenarioActivity(
             CollectionsActivity::class.java,
             "collection.stress",
-        ).use { scenario ->
+        ).useVisualViewport { scenario ->
             waitForUiIdle()
             scenario.onActivity { activity ->
                 val rotate = activity.requireScenarioViewById<android.widget.TextView>(
@@ -966,7 +963,7 @@ class DemoVisualUiTest {
         launchDemoScenarioActivity(
             CollectionsActivity::class.java,
             "collection.stress",
-        ).use { scenario ->
+        ).useVisualViewport { scenario ->
             waitForUiIdle()
             scenario.onActivity { activity ->
                 val ids = activity.requireScenarioViewById<android.widget.TextView>(
@@ -1003,7 +1000,7 @@ class DemoVisualUiTest {
         launchDemoScenarioActivity(
             CollectionsActivity::class.java,
             "collection.grid",
-        ).use { scenario ->
+        ).useVisualViewport { scenario ->
             waitForUiIdle()
             scenario.onActivity { activity ->
                 val grid = activity.requireScenarioViewById<View>(R.id.demo_collection_grid_target)
@@ -1029,7 +1026,7 @@ class DemoVisualUiTest {
             CollectionsActivity::class.java,
             "collection.pull-refresh",
             themeMode = DemoThemeMode.Light,
-        ).use { scenario ->
+        ).useVisualViewport { scenario ->
             waitForUiIdle()
             var centerX = 0
             var startY = 0
@@ -1076,7 +1073,7 @@ class DemoVisualUiTest {
             activityClass = NavigationActivity::class.java,
             scenarioId = "component.navigation-bar",
             themeMode = DemoThemeMode.Light,
-        ).use { scenario ->
+        ).useVisualViewport { scenario ->
             waitForUiIdle()
             scenario.onActivity { activity ->
                 val summary = activity.requireScenarioViewById<android.widget.TextView>(
@@ -1158,7 +1155,7 @@ class DemoVisualUiTest {
         launchDemoScenarioActivity(
             StateActivity::class.java,
             "runtime.state",
-        ).use { scenario ->
+        ).useVisualViewport { scenario ->
             waitForUiIdle()
             scenario.onActivity { activity ->
                 val summary = activity.requireTextViewByTestTag(DemoStateTestTags.STATE_VM_COUNTER)
@@ -1182,7 +1179,7 @@ class DemoVisualUiTest {
         launchDemoScenarioActivity(
             StateActivity::class.java,
             "runtime.key-identity",
-        ).use { scenario ->
+        ).useVisualViewport { scenario ->
             waitForUiIdle()
             var initialState = ""
             scenario.onActivity { activity ->
@@ -1219,7 +1216,7 @@ class DemoVisualUiTest {
         launchDemoScenarioActivity(
             StateActivity::class.java,
             "runtime.view-patch",
-        ).use { scenario ->
+        ).useVisualViewport { scenario ->
             waitForUiIdle()
             scenario.onActivity { activity ->
                 val summary = activity.requireTextViewByTestTag(DemoStateTestTags.STATE_PATCH_SEGMENT_SUMMARY)
@@ -1244,7 +1241,7 @@ class DemoVisualUiTest {
         launchDemoScenarioActivity(
             StateActivity::class.java,
             "runtime.view-patch",
-        ).use { scenario ->
+        ).useVisualViewport { scenario ->
             waitForUiIdle()
             scenario.onActivity { activity ->
                 val summary = activity.requireTextViewByTestTag(DemoStateTestTags.STATE_PATCH_TAB_SUMMARY)
@@ -1270,7 +1267,7 @@ class DemoVisualUiTest {
         launchDemoScenarioActivity(
             StateActivity::class.java,
             "runtime.view-patch",
-        ).use { scenario ->
+        ).useVisualViewport { scenario ->
             waitForUiIdle()
             scenario.onActivity { activity ->
                 activity.clickScenarioViewByIdVisible(R.id.demo_runtime_view_patch_primary_action)
@@ -1292,7 +1289,7 @@ class DemoVisualUiTest {
         launchDemoScenarioActivity(
             StateActivity::class.java,
             "runtime.view-patch",
-        ).use { scenario ->
+        ).useVisualViewport { scenario ->
             waitForUiIdle()
             scenario.onActivity { activity ->
                 activity.clickScenarioViewByIdVisible(R.id.demo_runtime_view_patch_primary_action)
@@ -1315,7 +1312,7 @@ class DemoVisualUiTest {
         launchDemoScenarioActivity(
             StateActivity::class.java,
             "runtime.view-patch",
-        ).use { scenario ->
+        ).useVisualViewport { scenario ->
             waitForUiIdle()
             scenario.onActivity { activity ->
                 activity.clickScenarioViewByIdVisible(R.id.demo_runtime_view_patch_primary_action)
@@ -1349,7 +1346,7 @@ class DemoVisualUiTest {
             AnimationActivity::class.java,
             "animation.core",
             themeMode = DemoThemeMode.Light,
-        ).use { scenario ->
+        ).useVisualViewport { scenario ->
             var footerTopBeforeHide = 0
             var footerTopAfterHide = 0
             waitForUiIdle()
@@ -1421,7 +1418,7 @@ class DemoVisualUiTest {
             AnimationActivity::class.java,
             "animation.content",
             themeMode = DemoThemeMode.Light,
-        ).use { scenario ->
+        ).useVisualViewport { scenario ->
             waitForUiIdle()
             var primaryHeight = 0
             scenario.onActivity { activity ->
@@ -1518,7 +1515,7 @@ class DemoVisualUiTest {
             AnimationActivity::class.java,
             "animation.list-motion",
             themeMode = DemoThemeMode.Light,
-        ).use { scenario ->
+        ).useVisualViewport { scenario ->
             waitForUiIdle()
             scenario.onActivity { activity ->
                 val first = activity.requireTextViewByTestTag(DemoAnimationTestTags.ANIMATION_LIST_FIRST)
@@ -1548,7 +1545,7 @@ class DemoVisualUiTest {
             AnimationActivity::class.java,
             "animation.specs",
             themeMode = DemoThemeMode.Light,
-        ).use { scenario ->
+        ).useVisualViewport { scenario ->
             waitForUiIdle()
             var floatBefore = ""
             var vectorBefore = ""
@@ -1576,7 +1573,7 @@ class DemoVisualUiTest {
             AnimationActivity::class.java,
             "animation.content-size",
             themeMode = DemoThemeMode.Light,
-        ).use { scenario ->
+        ).useVisualViewport { scenario ->
             waitForUiIdle()
             scenario.onActivity { activity ->
                 activity.clickScenarioViewByIdVisible(
@@ -1605,7 +1602,7 @@ class DemoVisualUiTest {
             AnimationActivity::class.java,
             "animation.transition",
             themeMode = DemoThemeMode.Light,
-        ).use { scenario ->
+        ).useVisualViewport { scenario ->
             waitForUiIdle()
             var alphaBefore = ""
             var intBefore = ""
@@ -1646,7 +1643,7 @@ class DemoVisualUiTest {
             AnimationActivity::class.java,
             "animation.transition",
             themeMode = DemoThemeMode.Light,
-        ).use { scenario ->
+        ).useVisualViewport { scenario ->
             waitForUiIdle()
             scenario.onActivity { activity ->
                 activity.clickByTestTag(DemoAnimationTestTags.ANIMATION_VISIBILITY_STATE_TOGGLE)
@@ -1713,7 +1710,7 @@ class DemoVisualUiTest {
             AnimationActivity::class.java,
             "animation.infinite",
             themeMode = DemoThemeMode.Light,
-        ).use { scenario ->
+        ).useVisualViewport { scenario ->
             waitForUiIdle()
             scenario.onActivity { activity ->
                 activity.requireTextViewByTestTag(DemoAnimationTestTags.ANIMATION_INFINITE_VALUE)
@@ -1788,7 +1785,7 @@ class DemoVisualUiTest {
             activityClass = GesturesActivity::class.java,
             scenarioId = "gesture.drag-swipe",
             themeMode = DemoThemeMode.Light,
-        ).use { scenario ->
+        ).useVisualViewport { scenario ->
             waitForUiIdle()
             var dragBefore = 0f
             scenario.onActivity { activity ->
@@ -1910,7 +1907,7 @@ class DemoVisualUiTest {
             activityClass = GesturesActivity::class.java,
             scenarioId = "gesture.tap",
             themeMode = DemoThemeMode.Light,
-        ).use { scenario ->
+        ).useVisualViewport { scenario ->
             waitForUiIdle()
             scenario.onActivity { activity ->
                 val target = activity.requireScenarioViewByIdVisible<View>(
@@ -1937,7 +1934,7 @@ class DemoVisualUiTest {
             activityClass = GesturesActivity::class.java,
             scenarioId = "gesture.tap",
             themeMode = DemoThemeMode.Light,
-        ).use { scenario ->
+        ).useVisualViewport { scenario ->
             waitForUiIdle()
             scenario.onActivity { activity ->
                 activity.tapScenarioViewById(R.id.demo_gesture_tap_secondary_target)
@@ -1969,7 +1966,7 @@ class DemoVisualUiTest {
             activityClass = GesturesActivity::class.java,
             scenarioId = "gesture.transform",
             themeMode = DemoThemeMode.Light,
-        ).use { scenario ->
+        ).useVisualViewport { scenario ->
             waitForUiIdle()
             scenario.onActivity { activity ->
                 val target = activity.requireScenarioViewByIdVisible<View>(
@@ -2001,7 +1998,7 @@ class DemoVisualUiTest {
         launchDemoScenarioActivity(
             activityClass = GraphicsActivity::class.java,
             scenarioId = "graphics.drawing",
-        ).use { scenario ->
+        ).useVisualViewport { scenario ->
             waitForUiIdle()
             captureDeviceScreenshot("graphics-core-light")
             scenario.onActivity { activity ->
@@ -2035,7 +2032,7 @@ class DemoVisualUiTest {
         launchDemoScenarioActivity(
             activityClass = GraphicsActivity::class.java,
             scenarioId = "graphics.drawing",
-        ).use { scenario ->
+        ).useVisualViewport { scenario ->
             waitForUiIdle()
             scenario.onActivity { activity ->
                 assertViewFullyVisible(activity.requireViewByTestTagVisible(DemoGraphicsTestTags.GRAPHICS_CACHE_CANVAS))
@@ -2058,7 +2055,7 @@ class DemoVisualUiTest {
             context = ApplicationProvider.getApplicationContext(),
             page = DiagnosticsActivity.PAGE_RENDERER,
         )
-        launchDemoActivity<DiagnosticsActivity>(intent, themeMode = DemoThemeMode.Light).use { scenario ->
+        launchDemoActivity<DiagnosticsActivity>(intent, themeMode = DemoThemeMode.Light).useVisualViewport { scenario ->
             waitForUiIdle()
             var beforeSequence = ""
             var beforeRenderCount = ""
@@ -2103,7 +2100,7 @@ class DemoVisualUiTest {
             context = ApplicationProvider.getApplicationContext(),
             page = DiagnosticsActivity.PAGE_RENDERER,
         )
-        launchDemoActivity<DiagnosticsActivity>(intent, themeMode = DemoThemeMode.Light).use { scenario ->
+        launchDemoActivity<DiagnosticsActivity>(intent, themeMode = DemoThemeMode.Light).useVisualViewport { scenario ->
             waitForUiIdle()
             var beforeFixture = ""
             scenario.onActivity { activity ->
@@ -2133,7 +2130,7 @@ class DemoVisualUiTest {
         launchDemoScenarioActivity(
             StateActivity::class.java,
             "runtime.view-patch",
-        ).use { scenario ->
+        ).useVisualViewport { scenario ->
             waitForUiIdle()
             scenario.onActivity { activity ->
                 activity.clickScenarioViewByIdVisible(R.id.demo_runtime_view_patch_primary_action)
@@ -2148,7 +2145,7 @@ class DemoVisualUiTest {
             autoRefreshRendererSnapshot = true,
             entryHint = "UI test: state patch stress",
         )
-        launchDemoActivity<DiagnosticsActivity>(diagnosticsIntent, themeMode = DemoThemeMode.Light).use { scenario ->
+        launchDemoActivity<DiagnosticsActivity>(diagnosticsIntent, themeMode = DemoThemeMode.Light).useVisualViewport { scenario ->
             waitForUiIdle()
             val patchCaptured = waitUntilActivityCondition(scenario, timeoutMs = 2_000L) { activity ->
                 val patchedText = activity.requireTextViewByTestTag(
@@ -2193,7 +2190,7 @@ class DemoVisualUiTest {
                 fontScale = 1f,
                 densityScale = 1f,
             )
-        launchDemoActivity<StateActivity>(intent).use { scenario ->
+        launchDemoActivity<StateActivity>(intent).useVisualViewport { scenario ->
             waitForUiIdle()
             scenario.onActivity { activity ->
                 val summary = activity.requireTextViewByTestTagVisible(
@@ -2281,34 +2278,9 @@ class DemoVisualUiTest {
 
     private fun assertFocusActionRevealsInput(
         scenario: ActivityScenario<InputActivity>,
-        tag: String,
-    ) = assertFocusActionRevealsInput(
-        scenario = scenario,
-        targetDescription = "testTag=$tag",
-        resolveHost = { requireViewByTestTagVisible(tag) },
-        requestFocus = { focusInputByTestTag(tag) },
-    )
-
-    private fun assertFocusActionRevealsInput(
-        scenario: ActivityScenario<InputActivity>,
         resourceId: Int,
-    ) = assertFocusActionRevealsInput(
-        scenario = scenario,
-        targetDescription = "resourceId=$resourceId",
-        resolveHost = {
-            checkNotNull(findViewById(resourceId)) {
-                "Expected scenario resource target: $resourceId"
-            }
-        },
-        requestFocus = { focusInputByScenarioViewId(resourceId) },
-    )
-
-    private fun assertFocusActionRevealsInput(
-        scenario: ActivityScenario<InputActivity>,
-        targetDescription: String,
-        resolveHost: InputActivity.() -> View,
-        requestFocus: InputActivity.() -> Unit,
     ) {
+        val targetDescription = "resourceId=$resourceId"
         assertTrue(
             "Expected scenario window focus before requesting editor focus: $targetDescription",
             waitUntilActivityCondition(scenario, timeoutMs = 3_000L) { activity ->
@@ -2317,13 +2289,15 @@ class DemoVisualUiTest {
         )
         var beforeVisibleHeight = 0
         scenario.onActivity { activity ->
-            val inputHost = activity.resolveHost()
+            // Mount an offscreen lazy item before focus. No test scrolling is allowed afterwards.
+            val inputHost = activity.findViewById<View>(resourceId)
+                ?: activity.requireScenarioViewByIdVisible(resourceId)
             beforeVisibleHeight = Rect().also(inputHost::getGlobalVisibleRect).height()
-            activity.requestFocus()
+            activity.focusInputByScenarioViewId(resourceId)
         }
         var focusVisibilityDiagnostics = "IME visibility was not observed."
         val revealedAboveKeyboard = waitUntilActivityCondition(scenario, timeoutMs = 3_000L) { activity ->
-            val focusedHost = activity.resolveHost()
+            val focusedHost = activity.requireScenarioViewById<View>(resourceId)
             val root = activity.window.decorView
             val rootInsets = ViewCompat.getRootWindowInsets(root) ?: return@waitUntilActivityCondition false
             if (!rootInsets.isVisible(WindowInsetsCompat.Type.ime())) {
@@ -2364,8 +2338,8 @@ class DemoVisualUiTest {
                     ancestor = ancestor.parent
                 }
             }
-            hasVisibleBounds &&
-                visibleBounds.height() == focusedHost.height &&
+            hasVisibleBounds && focusedHost.height > 0 && focusedHost.width > 0 &&
+                visibleBounds.width() == focusedHost.width && visibleBounds.height() == focusedHost.height &&
                 visibleBounds.bottom <= imeTop
         }
         assertTrue(
@@ -2374,7 +2348,7 @@ class DemoVisualUiTest {
             revealedAboveKeyboard,
         )
         scenario.onActivity { activity ->
-            val focusedHost = activity.resolveHost()
+            val focusedHost = activity.requireScenarioViewById<View>(resourceId)
             val focusedInput = focusedHost.findFocus()
             assertNotNull("Expected input to retain focus: $targetDescription", focusedInput)
             assertTrue(
@@ -2426,6 +2400,40 @@ class DemoVisualUiTest {
             current = current.parent as? View
         }
         return null
+    }
+
+    private fun <T : Activity> ActivityScenario<T>.useVisualViewport(
+        test: (ActivityScenario<T>) -> Unit,
+    ) = use { scenario ->
+        val requested = InstrumentationRegistry.getArguments().getString("visualOrientation", "portrait")
+        val landscape = when (requested) {
+            "portrait" -> false
+            "landscape" -> true
+            else -> error("Invalid visualOrientation=$requested")
+        }
+        val orientation = if (landscape) {
+            Configuration.ORIENTATION_LANDSCAPE
+        } else {
+            Configuration.ORIENTATION_PORTRAIT
+        }
+        scenario.onActivity { activity ->
+            activity.requestedOrientation = if (landscape) {
+                ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            } else {
+                ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            }
+        }
+        var dimensions = "unmeasured"
+        val ready = waitUntilActivityCondition(scenario, timeoutMs = 5_000L) { activity ->
+            val content = activity.findViewById<View>(android.R.id.content)
+            dimensions = "${activity.javaClass.simpleName} ${content.width}x${content.height}"
+            activity.hasWindowFocus() && activity.resources.configuration.orientation == orientation &&
+                content.isLaidOut && !content.isLayoutRequested && content.width > 0 && content.height > 0 &&
+                (if (landscape) content.width > content.height else content.height > content.width)
+        }
+        assertTrue("Expected focused $requested content, saw $dimensions", ready)
+        Log.i("DemoViewport", "$requested $dimensions")
+        test(scenario)
     }
 
     private fun <T : Activity> waitUntilActivityCondition(
