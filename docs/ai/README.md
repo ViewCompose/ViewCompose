@@ -623,6 +623,11 @@ access for the exact package, Gradle distribution, or Maven dependencies; the du
 cache remains usable after npm removes its temporary npx files. Model-provider network access is
 never required.
 
+In this checkout, a generated Preview can run first on a new machine. It creates the missing
+execution directories inside the operating system's user cache without requiring a previous
+compile request. Each tool-owned directory is checked before staging. A symbolic link or
+different bytes at an immutable input still stop the request before rendering.
+
 `validate_code` compile mode accepts bounded Kotlin snippets. The unpublished `0.8.0` compiler
 allowlist covers `viewcompose-ui-foundation`, `viewcompose-material3`, and the recommended
 `viewcompose-material3-android` aggregate through one fixed released-Maven classpath; callers still

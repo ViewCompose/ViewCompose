@@ -2,7 +2,7 @@
 title: AI 接入
 slug: /ai
 translation_source: ai/README.md
-translation_source_hash: c0168bcb9fed8295ef7c1c3088174d501b2535799665296bca12e5cb76fc8f2b
+translation_source_hash: f943b06cc899892905667efb226671778c2aaf2a2612ad1f52362763b0ec1fbe
 translation_status: current
 ---
 
@@ -530,6 +530,10 @@ Knowledge、Harness、源码与 Lane Fingerprint 不变时，兼容的工具升�
 Namespace。Package 安装本身仍然无脚本；首次 npx 或深层证据请求可能需要联网取得精确 Package、
 Gradle Distribution 或 Maven Dependency，但 npm 清理临时 npx 文件后，持久且已验证的 Cache 仍可
 继续使用。整个流程不需要模型 Provider 的网络访问。
+
+当前源码允许在新机器上先运行生成内容的预览。工具会在操作系统的用户缓存中创建缺失的执行目录，
+无需先发起编译请求。写入前逐级检查工具拥有的目录。遇到符号链接，或已有不可变输入的内容与预期不同，
+请求仍会在渲染前停止。
 
 `validate_code` 的 Compile Mode 接收有界 Kotlin Snippet。未发布 `0.8.0` 的 Compiler Allowlist
 通过一个固定的 Released-Maven Classpath 支持 `viewcompose-ui-foundation`、

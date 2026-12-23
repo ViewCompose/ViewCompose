@@ -72,6 +72,7 @@ class NavigationBackTestActivity : AppCompatActivity() {
     private val destinationContextRenderCounts = linkedMapOf<String, Int>()
     private val returnedPageResults = mutableListOf<String>()
     private val resultDeliveryLifecycleStates = mutableListOf<Lifecycle.State>()
+    private val processDeathObservationReady = mutableStateOf(false)
     private val processDeathRecords = linkedMapOf<NavEntryId, ProcessDeathRecord>()
     private val processDeathGraphRecords = linkedMapOf<NavEntryId, ProcessDeathRecord>()
     /**
@@ -185,10 +186,10 @@ class NavigationBackTestActivity : AppCompatActivity() {
                 } else {
                     NavTransitionSpec.Default
                 },
-                sceneStrategies = if (overlaySceneCertificationEnabled()) {
-                    listOf(MODAL_DESTINATION_STRATEGY)
-                } else {
-                    emptyList()
+                sceneStrategies = when {
+                    processDeathCertificationEnabled() -> listOf(PROCESS_DEATH_SCENE)
+                    overlaySceneCertificationEnabled() -> listOf(MODAL_DESTINATION_STRATEGY)
+                    else -> emptyList()
                 },
                 presentationRetentionPolicy = presentationRetentionPolicy(),
                 systemBackEnabled = systemBackEnabledState.value,
@@ -300,9 +301,27 @@ class NavigationBackTestActivity : AppCompatActivity() {
                 }
             }
         }
-        if (savedInstanceState == null && processDeathCertificationEnabled()) {
-            window.decorView.post(::seedProcessDeathCertificationState)
+        if (processDeathCertificationEnabled()) {
+            window.decorView.post {
+                if (savedInstanceState == null) {
+                    seedProcessDeathCertificationState()
+                } else {
+                    observeRestoredStacks()
+                }
+            }
         }
+    }
+
+    // RetainAll keeps mounted presentations alive, but restoration mounts only the active scene.
+    // Visit both stacks without pushing or seeding anything. A changed history must fail the probe.
+    private fun observeRestoredStacks() {
+        val restored = navController.stackState
+        check(restored.activeStackId == processDeathAccountStackId)
+        check(restored.selectionHistory == listOf(processDeathHomeStackId))
+        check(navController.selectStack(processDeathHomeStackId) is NavResult.Committed)
+        check(navController.selectStack(processDeathAccountStackId) is NavResult.Committed)
+        check(navController.stackState == restored)
+        processDeathObservationReady.value = true
     }
 
     /**
@@ -634,6 +653,7 @@ class NavigationBackTestActivity : AppCompatActivity() {
         accountGraphRecord.savedStateHandle[PROCESS_DEATH_HANDLE_VALUE_KEY] =
             PROCESS_DEATH_GRAPH_HANDLE_VALUE
         accountGraphRecord.saveableValue.value = PROCESS_DEATH_GRAPH_SAVEABLE_VALUE
+        processDeathObservationReady.value = true
     }
 
     /**
@@ -641,6 +661,7 @@ class NavigationBackTestActivity : AppCompatActivity() {
      * Serializes navigation and saved state so tests can compare before and after process recreation.
      */
     private fun processDeathStatus(): String {
+        if (!processDeathObservationReady.value) return "Collecting restored navigation state"
         val stackState = navController.stackState
         val stacks = stackState.stacks.entries.joinToString(separator = "/") { stack ->
             val entries = stack.value.entries.joinToString(separator = ";") { entry ->
@@ -829,6 +850,10 @@ class NavigationBackTestActivity : AppCompatActivity() {
         private const val RETENTION_PAYLOAD_TEXT_COUNT = 40
         private const val DEFAULT_MAX_HIDDEN_PRESENTATIONS = 2
         private val PAGE_RESULT_KEY = NavResultKey.text("device.page-result")
+        // Both owners in the selected stack must compose before we can read their saveable state.
+        private val PROCESS_DEATH_SCENE = NavSceneStrategies.trailingOverlays { entry ->
+            entry.route.name == CONFIRMATION_ROUTE || entry.route.name == PROCESS_DEATH_SECURITY_ROUTE
+        }
         private val MODAL_DESTINATION_STRATEGY = NavSceneStrategies.trailingOverlays { entry ->
             entry.route.name == DETAILS_ROUTE
         }

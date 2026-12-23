@@ -769,6 +769,11 @@ scripts are never executed. Direct
 XML, Figma, and screenshot results expose their own Preview and layout-diagnosis evidence. The package never
 searches arbitrary parent directories or silently upgrades static evidence.
 
+In this checkout, a generated Preview can run first on a new machine. It creates the missing
+execution directories inside the operating system's user cache without requiring a previous
+compile request. Each tool-owned directory is checked before staging. A symbolic link or
+different bytes at an immutable input still stop the request before rendering.
+
 Release `0.2.0` packaged only `current-source` knowledge and remains historical evidence; never
 infer released-project compatibility for it. Release `0.3.0` introduced explicit released
 framework profiles. Release `0.4.0` introduced the durable npm bootstrap, but its three named

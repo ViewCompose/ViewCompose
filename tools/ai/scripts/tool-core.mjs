@@ -42,16 +42,19 @@ export function executionHarnessRoot() {
   return resolve(aiRoot, 'harness');
 }
 
-export function toolCacheRoot() {
-  const base = platform() === 'darwin'
+export function userCacheDirectory() {
+  return platform() === 'darwin'
     ? resolve(homedir(), 'Library/Caches')
     : process.env.XDG_CACHE_HOME && isAbsolute(process.env.XDG_CACHE_HOME)
       ? resolve(process.env.XDG_CACHE_HOME)
       : resolve(homedir(), '.cache');
+}
+
+export function toolCacheRoot() {
   // Cache entries already include the Knowledge, source, lane, and Harness fingerprints. Keep the
   // root stable across tooling releases so a compatible runtime upgrade does not redownload or
   // rebuild unchanged deep-evidence inputs.
-  return resolve(base, 'viewcompose/ai-tooling/execution-v1');
+  return resolve(userCacheDirectory(), 'viewcompose/ai-tooling/execution-v1');
 }
 
 export function repositoryRoot() {

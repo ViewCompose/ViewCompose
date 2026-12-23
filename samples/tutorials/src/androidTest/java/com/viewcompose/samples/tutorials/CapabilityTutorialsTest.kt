@@ -34,10 +34,23 @@ class CapabilityTutorialsTest {
     @Test
     fun navigationTutorialPushesAndPops() {
         ActivityScenario.launch(NavigationTutorialActivity::class.java).use {
+            val home = awaitTutorialPage(details = false)
             onView(withText("Open details")).perform(click())
-            onView(withText("Details")).check(matches(withText("Details")))
+            awaitTutorialPage(details = true, originalHome = home)
+            onView(withText("Details")).check(matches(isDisplayed()))
             onView(withText("Back")).perform(click())
-            onView(withText("Home")).check(matches(withText("Home")))
+            awaitTutorialPage(details = false, originalHome = home)
+            onView(withText("Home")).check(matches(isDisplayed()))
+        }
+    }
+
+    @Test
+    fun immediateBackDuringNavigationSettlesAtHome() {
+        ActivityScenario.launch(NavigationTutorialActivity::class.java).use { scenario ->
+            val home = awaitTutorialPage(details = false)
+            scenario.onActivity { it.pressBackDuringPush(home) }
+            awaitTutorialPage(details = false, originalHome = home)
+            onView(withText("Home")).check(matches(isDisplayed()))
         }
     }
 }

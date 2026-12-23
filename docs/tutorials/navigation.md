@@ -122,5 +122,11 @@ Press `Open details`, then return with the on-screen `Back` action. Open Details
 Android system Back. Both paths must return to Home exactly once. Compile with
 `./gradlew :samples:tutorials:assembleDebug`.
 
+In `CapabilityTutorialsTest`, the on-screen path waits until the committed route, completed
+transition and interactive button agree. Seeing `Details` alone can precede touch ownership.
+The second test dispatches system Back on the main thread during the push, checks that only the
+original Home entry remains and waits for it to accept input again. A timeout or rejected action
+fails that run. Keep both paths in the [device checks](../project/capability-verification.md).
+
 For restoration, explicit failure handling, and predictive Back acceptance, continue with
 [Configure a production navigation host](../guides/navigation.md).

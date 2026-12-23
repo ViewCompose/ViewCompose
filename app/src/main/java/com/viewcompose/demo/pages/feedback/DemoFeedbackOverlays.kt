@@ -200,9 +200,11 @@ internal fun UiTreeBuilder.DeclareDialogFeedbackOverlays(
         requestKey = "feedback_icon_alert_dialog",
     )
 
+    val wide = isShortWideWindow()
     ModalBottomSheet(
         visible = state.bottomSheetVisible.value,
         requestKey = "feedback_bottom_sheet",
+        skipPartiallyExpanded = wide,
         overrides = ModalBottomSheetOverrides(
             containerColor = Theme.colors.surfaceContainerHigh,
             contentColor = Theme.colors.onSurface,
@@ -234,31 +236,39 @@ internal fun UiTreeBuilder.DeclareDialogFeedbackOverlays(
                     color = TextDefaults.secondaryColor(),
                 )
                 Divider()
-                Button(
-                    text = stringResource(R.string.demo_feedback_bottom_sheet_save),
-                    onClick = {
-                        state.bottomSheetVisible.value = false
-                        state.outcome.value = DialogFeedbackOutcome.SheetSaved
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Button(
-                    text = stringResource(R.string.demo_feedback_bottom_sheet_discard),
-                    variant = ButtonVariant.Outlined,
-                    onClick = {
-                        state.bottomSheetVisible.value = false
-                        state.outcome.value = DialogFeedbackOutcome.SheetDiscarded
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Button(
-                    text = stringResource(R.string.demo_feedback_reset),
-                    variant = ButtonVariant.Tonal,
-                    onClick = { resetDialogFeedback(state) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .feedbackScenarioTarget(scenario, DemoAutomationRole.Reset),
-                )
+                val actions: UiTreeBuilder.(Modifier) -> Unit = { button ->
+                    Button(
+                        text = stringResource(R.string.demo_feedback_bottom_sheet_save),
+                        onClick = {
+                            state.bottomSheetVisible.value = false
+                            state.outcome.value = DialogFeedbackOutcome.SheetSaved
+                        },
+                        modifier = button,
+                    )
+                    Button(
+                        text = stringResource(R.string.demo_feedback_bottom_sheet_discard),
+                        variant = ButtonVariant.Outlined,
+                        onClick = {
+                            state.bottomSheetVisible.value = false
+                            state.outcome.value = DialogFeedbackOutcome.SheetDiscarded
+                        },
+                        modifier = button,
+                    )
+                    Button(
+                        text = stringResource(R.string.demo_feedback_reset),
+                        variant = ButtonVariant.Tonal,
+                        onClick = { resetDialogFeedback(state) },
+                        modifier = button
+                            .feedbackScenarioTarget(scenario, DemoAutomationRole.Reset),
+                    )
+                }
+                if (wide) {
+                    Row(spacing = 8.dp, modifier = Modifier.fillMaxWidth()) {
+                        actions(Modifier.weight(1f))
+                    }
+                } else {
+                    actions(Modifier.fillMaxWidth())
+                }
             }
         }
     }
