@@ -1,5 +1,6 @@
 import {readFile, rm, writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
+import {load} from 'cheerio';
 import {buildDir, collectFiles, relativeBuildPath} from './site-quality-lib.mjs';
 import {loadDocumentationReleases} from './documentation-releases.mjs';
 
@@ -18,10 +19,32 @@ function manualPath(buildDirectory, locale, {artifact, version}) {
   );
 }
 
+// Only frozen manuals have no hydration tree to reconcile. Use source offsets so removing a
+// redundant wrapper cannot reserialize links, entities, whitespace or unrelated inline scripts.
+function compactStaticCode(source) {
+  const $ = load(source, {sourceCodeLocationInfo: true});
+  let output = '';
+  let cursor = 0;
+  for (const span of $('pre.prism-code > code > div.token-line > span.token')) {
+    const attrs = span.attribs;
+    const plain = attrs.class === 'token plain' && Object.keys(attrs).length === 1;
+    const inherited = (attrs.class === 'token punctuation' || attrs.class === 'token operator') &&
+      Object.keys(attrs).length === 2 && /^color:#[0-9a-f]{6}$/iu.test(attrs.style) &&
+      attrs.style === span.parent.attribs.style;
+    if ((!plain && !inherited) || span.children.some((node) => node.type !== 'text')) continue;
+    const location = span.sourceCodeLocation;
+    if (!location?.startTag || !location.endTag) continue;
+    output += source.slice(cursor, location.startOffset);
+    output += source.slice(location.startTag.endOffset, location.endTag.startOffset);
+    cursor = location.endOffset;
+  }
+  return output + source.slice(cursor);
+}
+
 export function freezeVersionedManualHtml(source) {
   const withoutHydration = source.replace(externalScriptPattern, '');
   if (withoutHydration.includes(`<html ${staticManualMarker}`)) return withoutHydration;
-  return withoutHydration.replace('<html ', `<html ${staticManualMarker}=true `);
+  return compactStaticCode(withoutHydration).replace('<html ', `<html ${staticManualMarker}=true `);
 }
 
 export async function freezeVersionedModuleManuals({
