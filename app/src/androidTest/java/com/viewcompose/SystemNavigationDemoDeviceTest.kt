@@ -3,18 +3,29 @@ package com.viewcompose
 import android.content.Intent
 import android.net.Uri
 import android.os.SystemClock
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
+import com.viewcompose.navigation.NavResult
+import com.viewcompose.navigation.core.NavEntryId
 import com.viewcompose.navigation.core.NavRoute
 import com.viewcompose.navigation.core.NavStackId
 import com.viewcompose.navigation.core.NavStackSelectionMode
 import com.viewcompose.navigation.core.NavValue
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.concurrent.atomic.AtomicBoolean
 
 @RunWith(AndroidJUnit4::class)
 class SystemNavigationDemoDeviceTest {
@@ -239,7 +250,7 @@ class SystemNavigationDemoDeviceTest {
             SystemNavigationActivity::class.java,
             "navigation.system",
         ).use { scenario ->
-            awaitNavigation()
+            scenario.awaitSettledDestination()
 
             scenario.onActivity { activity ->
                 activity.clickByTestTag(DemoSystemNavigationTestTags.SYSTEM_NAV_SAVEABLE_INCREMENT)
@@ -247,54 +258,131 @@ class SystemNavigationDemoDeviceTest {
                 activity.clickByTestTag(DemoSystemNavigationTestTags.SYSTEM_NAV_VIEW_MODEL_INCREMENT)
                 activity.clickByTestTag(DemoSystemNavigationTestTags.SYSTEM_NAV_GRAPH_INCREMENT)
             }
-            awaitNavigation()
+            scenario.awaitSettledDestination()
 
-            var entryId = ""
-            var graphIds = emptyList<String>()
-            var counterStatus = ""
-            var graphStatus = ""
+            lateinit var before: RetainedModels
             scenario.onActivity { activity ->
-                val entry = activity.navigationSnapshot().activeStack.top
-                entryId = entry.id.value
-                graphIds = entry.graphEntries.map { it.id.value }
-                counterStatus = activity
-                    .requireTextViewByTestTagVisible(DemoSystemNavigationTestTags.SYSTEM_NAV_COUNTER_STATUS)
-                    .text
-                    .toString()
-                graphStatus = activity
-                    .requireTextViewByTestTagVisible(DemoSystemNavigationTestTags.SYSTEM_NAV_GRAPH_STATUS)
-                    .text
-                    .toString()
-                assertTrue(counterStatus.contains("rememberSaveable=1"))
-                assertTrue(counterStatus.contains("SavedStateHandle=1"))
-                assertTrue(counterStatus.endsWith("=1"))
-                assertTrue(graphStatus.contains("counter=1"))
+                before = activity.models()
+                activity.assertCounters(before, 1)
             }
-
             scenario.recreate()
-            awaitNavigation()
-
+            scenario.awaitSettledDestination()
             scenario.onActivity { activity ->
-                val entry = activity.navigationSnapshot().activeStack.top
-                assertEquals(entryId, entry.id.value)
-                assertEquals(graphIds, entry.graphEntries.map { it.id.value })
-                val restoredCounterStatus = activity
-                    .requireTextViewByTestTagVisible(DemoSystemNavigationTestTags.SYSTEM_NAV_COUNTER_STATUS)
-                    .text
-                    .toString()
-                assertTrue(restoredCounterStatus.contains("rememberSaveable=1"))
-                assertTrue(restoredCounterStatus.contains("SavedStateHandle=1"))
-                assertTrue(restoredCounterStatus.endsWith("=1"))
-                assertTrue(restoredCounterStatus != counterStatus)
-                assertEquals(
-                    graphStatus,
-                    activity
-                        .requireTextViewByTestTagVisible(DemoSystemNavigationTestTags.SYSTEM_NAV_GRAPH_STATUS)
-                        .text
-                        .toString(),
-                )
+                val restored = activity.models()
+                assertEquals(before.entryId, restored.entryId)
+                assertEquals(before.graphIds, restored.graphIds)
+                assertSame(before.entry, restored.entry)
+                assertSame(before.graph, restored.graph)
+                activity.assertCounters(restored, 1)
             }
+
+            // The checkout graph has exactly one reference here. Popping it must also clear its
+            // graph model, while the root graph and original entry keep their existing values.
+            fun openCheckout(): RetainedModels {
+                scenario.onActivity { activity ->
+                    assertTrue(
+                        activity.controllerForTest().navigate(NavRoute(SystemNavigationDemoModel.CheckoutGraphRoute))
+                            is NavResult.Committed,
+                    )
+                }
+                scenario.awaitSettledDestination()
+                lateinit var result: RetainedModels
+                scenario.onActivity { activity ->
+                    val entry = activity.navigationSnapshot().activeStack.top
+                    assertEquals(SystemNavigationDemoModel.CartRoute, entry.route.name)
+                    assertEquals(SystemNavigationDemoModel.CheckoutGraphRoute, entry.graphEntries.last().route.name)
+                    result = activity.models()
+                    activity.assertCounters(result, 0)
+                }
+                return result
+            }
+
+            val checkout = openCheckout()
+            val entryCleared = AtomicBoolean()
+            val graphCleared = AtomicBoolean()
+            scenario.onActivity { activity ->
+                checkout.entry.addCloseable(AutoCloseable { entryCleared.set(true) })
+                checkout.graph.addCloseable(AutoCloseable { graphCleared.set(true) })
+                assertFalse(entryCleared.get())
+                assertFalse(graphCleared.get())
+                assertTrue(activity.controllerForTest().popBackStack() is NavResult.Committed)
+            }
+            scenario.awaitSettledDestination()
+            scenario.onActivity { activity ->
+                val owners = activity.controllerForTest().retainedOwners()
+                assertFalse(checkout.entryId in owners)
+                assertFalse(checkout.graphIds.last() in owners)
+                assertTrue(entryCleared.get())
+                assertTrue(graphCleared.get())
+                assertEquals(before, activity.models())
+                activity.assertCounters(before, 1)
+            }
+            val replacement = openCheckout()
+            assertNotEquals(checkout.entryId, replacement.entryId)
+            assertNotEquals(checkout.graphIds.last(), replacement.graphIds.last())
+            assertNotSame(checkout.entry, replacement.entry)
+            assertNotSame(checkout.graph, replacement.graph)
         }
+    }
+
+    private fun ActivityScenario<SystemNavigationActivity>.awaitSettledDestination() {
+        val deadline = SystemClock.uptimeMillis() + 5_000
+        do {
+            waitForUiIdle()
+            var ready = false
+            onActivity { activity ->
+                val controller = activity.controllerForTest()
+                val top = controller.snapshot.top
+                ready = activity.hasWindowFocus() &&
+                    controller.retainedOwners()[top.id]?.lifecycle?.currentState == Lifecycle.State.RESUMED
+            }
+            if (ready) return
+        } while (SystemClock.uptimeMillis() < deadline)
+        throw AssertionError("Navigation did not promote the committed destination to RESUMED")
+    }
+
+    private data class RetainedModels(
+        val entryId: NavEntryId,
+        val graphIds: List<NavEntryId>,
+        val entry: SystemNavigationEntryViewModel,
+        val graph: SystemNavigationGraphViewModel,
+    )
+
+    private fun SystemNavigationActivity.models(): RetainedModels {
+        val entry = navigationSnapshot().activeStack.top
+        // The graph model belongs to a lazy section. Mount it through the same path as a reader.
+        requireTextViewByTestTagVisible(DemoSystemNavigationTestTags.SYSTEM_NAV_GRAPH_STATUS)
+        val owners = controllerForTest().retainedOwners()
+        val graphIds = entry.graphEntries.map { it.id }
+        // Fail if the page did not bind its models. A test must never create the missing instance.
+        fun provider(id: NavEntryId) = ViewModelProvider(
+            owners.getValue(id).retainedStore,
+            object : ViewModelProvider.Factory {
+                override fun <T : ViewModel> create(modelClass: Class<T>): T =
+                    error("No existing ${modelClass.name} for $id")
+            },
+        )
+        return RetainedModels(
+            entry.id,
+            graphIds,
+            provider(entry.id)[SystemNavigationEntryViewModel::class.java],
+            provider(graphIds.last())[SystemNavigationGraphViewModel::class.java],
+        )
+    }
+
+    private fun SystemNavigationActivity.assertCounters(models: RetainedModels, expected: Int) {
+        assertEquals(expected, models.entry.handleCounter.value)
+        assertEquals(expected, models.entry.counter.value)
+        assertEquals(expected, models.graph.counter.value)
+        val graph = navigationSnapshot().activeStack.top.graphEntries.last()
+        assertEquals(
+            getString(R.string.demo_system_nav_counter_state, expected, expected, models.entry.instanceId, expected),
+            requireTextViewByTestTagVisible(DemoSystemNavigationTestTags.SYSTEM_NAV_COUNTER_STATUS).text.toString(),
+        )
+        assertEquals(
+            getString(R.string.demo_system_nav_graph_state, graph.route.name, graph.id.value.take(6), expected),
+            requireTextViewByTestTagVisible(DemoSystemNavigationTestTags.SYSTEM_NAV_GRAPH_STATUS).text.toString(),
+        )
     }
 
     private fun awaitNavigation() {
